@@ -41,6 +41,7 @@ export class ServicioUsuarios {
     const resultado = this.auth.crearCuentaTrabajador(
       datos.name,
       datos.role,
+      datos,
     );
 
     this.store.audit(
