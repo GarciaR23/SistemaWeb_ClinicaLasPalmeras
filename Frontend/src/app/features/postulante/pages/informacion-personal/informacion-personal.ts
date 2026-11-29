@@ -51,11 +51,17 @@ export class InformacionPersonal {
   ] as const;
 
   protected readonly availabilityOptions = [
-    'Inmediata',
-    'En 15 días',
-    'En 30 días',
     'Tiempo completo',
-    'Medio tiempo',
+    'Part-time',
+  ] as const;
+
+  protected readonly salaryRanges = [
+    'S/ 1,200 – S/ 1,800',
+    'S/ 1,800 – S/ 2,500',
+    'S/ 2,500 – S/ 3,500',
+    'S/ 3,500 – S/ 5,000',
+    'S/ 5,000 – S/ 7,000',
+    'Más de S/ 7,000',
   ] as const;
 
   protected readonly camposEditables = [
@@ -181,11 +187,25 @@ export class InformacionPersonal {
     }
   }
 
-  protected onNoSpaceInput(event: Event, field: 'correo' | 'ubicacion'): void {
+  protected onNoSpaceInput(event: Event, field: 'correo'): void {
     const input = event.target as HTMLInputElement;
     const clean = input.value.replace(/\s+/g, '');
     input.value = clean;
     this.borrador[field] = clean;
+  }
+
+  protected onLocationKeydown(event: KeyboardEvent): void {
+    const input = event.target as HTMLInputElement;
+    if (event.key === ' ' && (!input.value.trim() || input.value.endsWith(' '))) {
+      event.preventDefault();
+    }
+  }
+
+  protected onLocationInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const clean = input.value.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+    input.value = clean;
+    this.borrador.ubicacion = clean;
   }
 
   protected onNumericKeydown(event: KeyboardEvent, blockTab = false): void {

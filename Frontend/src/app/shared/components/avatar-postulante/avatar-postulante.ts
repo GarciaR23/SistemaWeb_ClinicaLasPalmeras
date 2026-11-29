@@ -1,4 +1,7 @@
 import { Component, inject, Input } from '@angular/core';
+import { LocalStore } from '../../../core/services/almacenamiento-local';
+import { resolveProfilePhotoByEmail } from '../../../core/utils/foto-perfil';
+import { Candidate } from '../../../features/recursos-humanos/models/postulante';
 import { ApplicantsService } from '../../../features/recursos-humanos/services/servicio-postulantes';
 
 const FOTOS = [
@@ -18,6 +21,7 @@ const FOTOS = [
 })
 export class AvatarPostulante {
   private readonly applicants = inject(ApplicantsService, { optional: true });
+  private readonly store = inject(LocalStore);
 
   @Input() id = 0;
   @Input() nombre = '';
@@ -29,10 +33,13 @@ export class AvatarPostulante {
 
   get foto(): string {
     if (this.fotoUrl?.trim()) return this.fotoUrl.trim();
-    const candidatePhoto = this.applicants
-      ?.candidates()
-      .find((c) => c.id === this.id)?.photoUrl;
-    if (candidatePhoto?.trim()) return candidatePhoto.trim();
+    const list = this.applicants?.candidates()?.length
+      ? this.applicants.candidates()
+      : this.store.read<Candidate[]>('candidates', []);
+    const candidate = list.find((c) => c.id === this.id);
+    if (candidate?.photoUrl?.trim()) return candidate.photoUrl.trim();
+    const syncedPhoto = resolveProfilePhotoByEmail(this.store, candidate?.email);
+    if (syncedPhoto) return syncedPhoto;
     return FOTOS[Math.abs(this.id) % FOTOS.length];
   }
 
