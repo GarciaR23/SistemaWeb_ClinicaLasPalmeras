@@ -7,6 +7,19 @@ export const CONCLUSIONES = [
 
 export type Conclusion = (typeof CONCLUSIONES)[number];
 
+export interface ApartadoResultado {
+  id: string;
+  titulo: string;
+  archivo?: {
+    name: string;
+    url: string;
+    sizeBytes?: number;
+  };
+  comentario: string;
+  rrhhStatus?: 'Pendiente' | 'Aceptado' | 'Rechazado';
+  rrhhRejectionReason?: string;
+}
+
 export interface FilaAptitud {
   applicationId: number;
   nombre: string;
@@ -25,4 +38,5 @@ export interface RegistroAptitud {
   applicationId: number;
   conclusion: Conclusion;
   note?: string;
+  apartados?: ApartadoResultado[];
 }

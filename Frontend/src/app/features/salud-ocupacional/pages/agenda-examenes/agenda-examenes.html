@@ -7,191 +7,552 @@
   </header>
 
   @if (error) {
-    <p class="feedback error" role="alert">{{ error }}</p>
+  <p class="feedback error" role="alert">{{ error }}</p>
+  }
+
+  @if (notice) {
+  <div class="feedback success" role="status">
+    <app-icon name="check" [size]="19" />
+    <span>{{ notice }}</span>
+  </div>
   }
 
   @if (loading) {
-    <p class="tarjeta empty" role="status">Cargando agenda…</p>
+  <p class="tarjeta empty" role="status">Cargando agenda…</p>
   } @else {
-    <section class="sedes" aria-label="Cupos disponibles por sede">
-      @for (sede of servicio.sedes; track sede.name) {
-        <button
-          type="button"
-          class="tarjeta sede"
-          [attr.data-tono]="tonos[$index % tonos.length]"
-          [style.--i]="$index"
-          [attr.aria-label]="'Ver el detalle de la sede ' + sede.name"
-          (click)="verSede(sede)"
-        >
-          <span class="sede__icono" aria-hidden="true">
-            <app-icon name="pin" [size]="22" />
-          </span>
+  <section class="sedes" aria-label="Cupos disponibles por sede">
+    @for (sede of servicio.sedes; track sede.name) {
+    <button type="button" class="tarjeta sede" [attr.data-tono]="tonos[$index % tonos.length]" [style.--i]="$index"
+      [attr.aria-label]="'Ver el detalle de la sede ' + sede.name" (click)="verSede(sede)">
+      <span class="sede__icono" aria-hidden="true">
+        <app-icon name="pin" [size]="22" />
+      </span>
 
-          <span class="sede__texto">
-            <strong>Sede {{ sede.name }}</strong>
-            <small>{{ sede.opening }} – {{ sede.closing }}</small>
-          </span>
+      <span class="sede__texto">
+        <strong>Sede {{ sede.name }}</strong>
+        <small>{{ sede.opening }} – {{ sede.closing }}</small>
+      </span>
 
-          <span
-            class="etiqueta"
-            [attr.data-tono]="cupos(sede.name) ? 'verde' : 'rojo'"
-          >
-            {{ etiquetaCupos(sede.name) }}
-          </span>
+      <span class="sede__flecha" aria-hidden="true">
+        <app-icon name="arrow" [size]="16" />
+      </span>
+    </button>
+    }
+  </section>
 
-          <span class="sede__flecha" aria-hidden="true">
-            <app-icon name="arrow" [size]="16" />
-          </span>
+  <div class="agenda-split">
+    <aside class="tarjeta calendar-card" aria-label="Calendario de exámenes">
+      <div class="calendar-heading">
+        <button type="button" class="icon-button" aria-label="Mes anterior" (click)="changeMonth(-1)">
+          <app-icon name="back" [size]="18" />
         </button>
-      }
-    </section>
 
-    <section class="tarjeta" aria-labelledby="titulo-dia">
+        <h2>{{ monthLabel }}</h2>
+
+        <button type="button" class="icon-button" aria-label="Mes siguiente" (click)="changeMonth(1)">
+          <app-icon name="arrow" [size]="18" />
+        </button>
+      </div>
+
+      <div class="calendar-weekdays" aria-hidden="true">
+        @for (day of weekdays; track $index) {
+        <span>{{ day }}</span>
+        }
+      </div>
+
+      <div class="calendar-days">
+        @for (day of calendarDays; track day.key) {
+        <button type="button" class="calendar-day" [class.outside]="!day.currentMonth"
+          [class.selected]="fecha === day.key" [class.today]="isToday(day.key)"
+          [class.has-exams]="appointmentDates.has(day.key)" [attr.aria-pressed]="fecha === day.key"
+          (click)="selectDay(day)">
+          {{ day.day }}
+        </button>
+        }
+      </div>
+
+      <div class="calendar-legend">
+        <span class="legend-dot" aria-hidden="true"></span>
+        <span>Día con evaluaciones programadas</span>
+      </div>
+    </aside>
+
+    <section class="tarjeta agenda-panel" aria-labelledby="titulo-dia">
       <header class="dia__cabecera">
-        <div>
-          <h2 id="titulo-dia" class="dia__titulo">{{ titulo }}</h2>
-          <p class="dia__subtitulo">Evaluaciones programadas</p>
+        <div class="dia__cabecera-info">
+          <span class="dia__icono" aria-hidden="true">
+            <app-icon name="calendar" [size]="18" />
+          </span>
+          <div>
+            <h2 id="titulo-dia" class="dia__titulo">{{ titulo }}</h2>
+            <p class="dia__subtitulo">Citas programadas para el día seleccionado</p>
+          </div>
         </div>
-
-        <label class="field dia__selector">
-          Fecha
-          <input type="date" name="fecha" [(ngModel)]="fecha" />
-        </label>
+        <span class="dia__contador">{{ citas.length }} {{ citas.length === 1 ? 'cita' : 'citas' }}</span>
       </header>
 
-      <ul class="citas">
-        @for (cita of citas; track cita.id) {
-          <li class="cita" [style.--i]="$index">
-            <strong class="cita__hora">{{ cita.hora }}</strong>
+      @if (citas.length) {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Citas programadas">
+        <table class="citas-tabla">
+          <thead>
+            <tr>
+              <th scope="col">Hora</th>
+              <th scope="col">Postulante</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Lugar</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cita of citas; track cita.id) {
+            <tr class="cita-fila" tabindex="0" role="button" [attr.aria-label]="'Ver detalle de cita de ' + cita.nombre"
+              (click)="verDetalleCita(cita)" (keydown.enter)="verDetalleCita(cita)"
+              (keydown.space)="$event.preventDefault(); verDetalleCita(cita)">
+              <td class="celda-centro">
+                <span class="cita__hora-pill" aria-label="Hora programada">
+                  <app-icon name="clock" [size]="14" />
+                  <strong>{{ cita.hora }}</strong>
+                </span>
+              </td>
+              <td>
+                <div class="cita__postulante">
+                  <app-avatar-postulante [id]="cita.applicationId" [nombre]="cita.nombre" [puesto]="cita.puesto"
+                    size="small" />
+                  <div class="cita__persona">
+                    <strong>{{ cita.nombre }}</strong>
+                    <small>{{ cita.puesto }}</small>
+                  </div>
+                </div>
+              </td>
+              <td class="celda-centro">
+                <span class="meta-pill meta-pill--fecha">{{ fechaCorta(fecha) }}</span>
+              </td>
+              <td class="celda-centro">
+                <span class="meta-pill meta-pill--sede">Sede {{ cita.sede }}</span>
+              </td>
+              <td class="celda-centro">
+                <span class="etiqueta etiqueta--estado" [attr.data-tono]="
+                          cita.estadoAtencion === 'Atendida'
+                            ? 'verde'
+                            : cita.estadoAtencion === 'Inasistencia'
+                              ? 'rojo'
+                              : 'ambar'
+                        ">
+                  {{ cita.estadoAtencion }}
+                </span>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else {
+      <div class="vacio-dia">
+        <img src="images/salud-ocupacional/agenda-vacia.svg" alt="" width="150" height="106" />
 
-            <span class="avatar" data-tono="azul" aria-hidden="true">
-              {{ iniciales(cita.nombre) }}
-            </span>
+        <p class="vacio-dia__titulo">Sin evaluaciones programadas para este día</p>
+        <p class="vacio-dia__texto">
+          Estos son los cupos disponibles por sede para programar nuevas evaluaciones.
+        </p>
 
-            <div class="cita__persona">
-              <strong>{{ cita.nombre }}</strong>
-              <small>{{ cita.puesto }}</small>
-            </div>
-
-            <span class="cita__meta">
-              <span>Sede {{ cita.sede }}</span>
-              <small>{{ cita.tipo }}</small>
-            </span>
+        <ul class="resumen-cupos" aria-label="Cupos disponibles por sede">
+          @for (sede of servicio.sedes; track sede.name) {
+          <li class="resumen-cupos__item" [attr.data-tono]="cupos(sede.name) ? 'verde' : 'rojo'">
+            <span>Sede {{ sede.name }}</span>
+            <strong>{{ etiquetaCupos(sede.name) }}</strong>
           </li>
-        } @empty {
-          <li class="vacio-dia">
-            <img
-              src="images/salud-ocupacional/agenda-vacia.svg"
-              alt=""
-              width="150"
-              height="106"
-            />
+          }
+        </ul>
 
-            <p class="vacio-dia__titulo">Sin evaluaciones programadas para este día</p>
-            <p class="vacio-dia__texto">
-              Estos son los cupos disponibles por sede para programar nuevas evaluaciones.
-            </p>
+        <div class="vacio-dia__acciones">
+          <a class="btn btn-primary btn-sm" routerLink="/salud-ocupacional/solicitudes">
+            Programar evaluación
+          </a>
 
-            <ul class="resumen-cupos" aria-label="Cupos disponibles por sede">
-              @for (sede of servicio.sedes; track sede.name) {
-                <li
-                  class="resumen-cupos__item"
-                  [attr.data-tono]="cupos(sede.name) ? 'verde' : 'rojo'"
-                >
-                  <span>Sede {{ sede.name }}</span>
-                  <strong>{{ etiquetaCupos(sede.name) }}</strong>
-                </li>
-              }
-            </ul>
-
-            <div class="vacio-dia__acciones">
-              <a class="btn btn-primary btn-sm" routerLink="/salud-ocupacional/solicitudes">
-                Programar evaluación
-              </a>
-
-              @if (proximaFecha; as proxima) {
-                <button type="button" class="btn btn-sm" (click)="irAFecha(proxima)">
-                  Ver próxima fecha con evaluaciones ({{ etiquetaFecha(proxima) }})
-                </button>
-              }
-            </div>
-          </li>
-        }
-      </ul>
+          @if (proximaFecha; as proxima) {
+          <button type="button" class="btn btn-sm" (click)="irAFecha(proxima)">
+            Ver próxima fecha con evaluaciones ({{ etiquetaFecha(proxima) }})
+          </button>
+          }
+        </div>
+      </div>
+      }
     </section>
+  </div>
   }
 </div>
 
 @if (sedeSeleccionada; as sede) {
-  <app-modal [title]="'Sede ' + sede.name" (close)="cerrarSede()">
-    <div class="sede-detalle">
-      <div class="candidate-summary">
-        <span class="sede__icono" data-tono="azul" aria-hidden="true">
-          <app-icon name="pin" [size]="22" />
-        </span>
-
-        <div>
+@let infoSede = sedeInfo(sede);
+<app-modal [title]="'Sede ' + sede.name" [wide]="true" (close)="cerrarSede()">
+  <div class="sede-detalle">
+    <div class="sede-visual-grid">
+      <article class="sede-foto-card">
+        <div class="sede-foto-card__media">
+          <img [src]="infoSede.foto" [alt]="'Instalaciones de Clínica Las Palmeras sede ' + sede.name"
+            (error)="usarFotoRespaldo($event)" />
+          <span class="sede-foto-card__badge">
+            <app-icon name="clock" [size]="13" />
+            {{ sede.opening }} – {{ sede.closing }}
+          </span>
+        </div>
+        <div class="sede-foto-card__body">
           <strong>Sede {{ sede.name }}</strong>
-          <small>Horario de atención: {{ sede.opening }} – {{ sede.closing }}</small>
+          <small>{{ infoSede.direccion }}</small>
         </div>
-      </div>
+      </article>
 
-      <dl class="cifras">
-        <div class="cifra" data-tono="verde">
-          <dt>Cupos disponibles</dt>
-          <dd>{{ cupos(sede.name) }}</dd>
-        </div>
-
-        <div class="cifra" data-tono="celeste">
-          <dt>Evaluaciones programadas</dt>
-          <dd>{{ citasDeSede(sede.name).length }}</dd>
-        </div>
-      </dl>
-
-      <p class="modal-note">Datos para {{ titulo.toLowerCase() }}.</p>
-
-      <section aria-labelledby="titulo-horarios">
-        <h3 id="titulo-horarios" class="sede-detalle__titulo">Horarios disponibles</h3>
-
-        <ul class="horarios">
-          @for (hora of horarios(sede.name); track hora) {
-            <li class="etiqueta" data-tono="azul">{{ hora }}</li>
-          } @empty {
-            <li class="modal-note">No quedan horarios libres en esta fecha.</li>
-          }
-        </ul>
-      </section>
-
-      <section aria-labelledby="titulo-sede-citas">
-        <h3 id="titulo-sede-citas" class="sede-detalle__titulo">Evaluaciones de este día</h3>
-
-        <ul class="citas citas--modal">
-          @for (cita of citasDeSede(sede.name); track cita.id) {
-            <li class="cita cita--modal">
-              <strong class="cita__hora">{{ cita.hora }}</strong>
-
-              <div class="cita__persona">
-                <strong>{{ cita.nombre }}</strong>
-                <small>{{ cita.tipo }}</small>
-              </div>
-            </li>
-          } @empty {
-            <li class="modal-note">Sin evaluaciones programadas en esta sede.</li>
-          }
-        </ul>
-      </section>
-
-      <div class="modal-actions">
-        <button type="button" class="btn" (click)="cerrarSede()">Cerrar</button>
-
-        <a
-          class="btn btn-primary"
-          routerLink="/salud-ocupacional/solicitudes"
-          (click)="cerrarSede()"
-        >
-          Programar evaluación
-        </a>
+      <div class="sede-mapa-card">
+        <iframe class="sede-mapa-card__frame" [src]="sedeMapUrl(sede)" [title]="'Mapa de Sede ' + sede.name"
+          loading="lazy"></iframe>
       </div>
     </div>
-  </app-modal>
+
+    <div class="modal-actions">
+      <button type="button" class="btn" (click)="cerrarSede()">Cerrar</button>
+
+      <a class="btn btn-primary" routerLink="/salud-ocupacional/solicitudes" (click)="cerrarSede()">
+        Programar evaluación
+      </a>
+    </div>
+  </div>
+</app-modal>
+}
+
+@if (citaDetalle; as cita) {
+<app-modal [title]="'Detalle de cita · ' + cita.nombre" [wide]="true" (close)="cerrarDetalleCita()">
+  <div class="cita-detalle-modal">
+    <div class="candidate-summary cita-detalle-modal__hero">
+      <app-avatar-postulante [id]="cita.applicationId" [nombre]="cita.nombre" [puesto]="cita.puesto" />
+
+      <div>
+        <strong>{{ cita.nombre }}</strong>
+        <small>{{ cita.puesto }}</small>
+      </div>
+
+      <span class="etiqueta" [attr.data-tono]="
+            cita.estadoAtencion === 'Atendida'
+              ? 'verde'
+              : cita.estadoAtencion === 'Inasistencia'
+                ? 'rojo'
+                : 'ambar'
+          ">
+        {{ cita.estadoAtencion }}
+      </span>
+    </div>
+
+    <dl class="cita-detalle-modal__datos">
+      <div class="cita-detalle-modal__item">
+        <dt>Fecha</dt>
+        <dd>{{ fechaCorta(fecha) }}</dd>
+      </div>
+
+      <div class="cita-detalle-modal__item">
+        <dt>Hora</dt>
+        <dd>{{ cita.hora }}</dd>
+      </div>
+
+      <div class="cita-detalle-modal__item">
+        <dt>Lugar / Sede</dt>
+        <dd>Sede {{ cita.sede }}</dd>
+      </div>
+
+      <div class="cita-detalle-modal__item">
+        <dt>Examen</dt>
+        <dd>{{ cita.tipo }}</dd>
+      </div>
+
+      <div class="cita-detalle-modal__item cita-detalle-modal__item--full">
+        <dt>Indicaciones para el postulante</dt>
+        <dd>{{ cita.recomendaciones || 'Sin indicaciones adicionales.' }}</dd>
+      </div>
+
+      @if (cita.motivoInasistencia) {
+      <div class="cita-detalle-modal__item cita-detalle-modal__item--full">
+        <dt>Motivo de inasistencia</dt>
+        <dd>{{ cita.motivoInasistencia }}</dd>
+      </div>
+      }
+    </dl>
+
+    <div class="modal-actions">
+      <button type="button" class="btn" (click)="cerrarDetalleCita()">Cerrar</button>
+
+      @if (cita.estadoAtencion === 'Pendiente') {
+      <button type="button" class="btn btn-primary" (click)="empezarAtencionDesdeDetalle(cita)">
+        Empezar atención
+      </button>
+      <button type="button" class="btn btn-danger" (click)="inasistenciaDesdeDetalle(cita)">
+        Inasistencia
+      </button>
+      }
+    </div>
+  </div>
+</app-modal>
+}
+
+@if (citaEnAtencion; as cita) {
+<app-modal [title]="'Atención médica · ' + cita.nombre" [wide]="true" (close)="cerrarAtencion()">
+  <div class="atencion-modal">
+    <div class="candidate-summary">
+      <app-avatar-postulante [id]="cita.applicationId" [nombre]="cita.nombre" [puesto]="cita.puesto" />
+      <div>
+        <strong>{{ cita.nombre }}</strong>
+        <small>{{ cita.puesto }} · {{ cita.hora }} · Sede {{ cita.sede }}</small>
+      </div>
+    </div>
+
+    @if (modalError) {
+    <p class="feedback error" role="alert">{{ modalError }}</p>
+    }
+
+    @if (!confirmandoEnvio) {
+    <div class="atencion-progreso" role="status" aria-live="polite">
+      <div class="atencion-progreso__meta">
+        <span>Progreso de evaluaciones</span>
+        <strong>{{ apartadosCompletosCount }} / 4 completadas</strong>
+      </div>
+      <div class="atencion-progreso__track">
+        <div class="atencion-progreso__fill" [style.width.%]="(apartadosCompletosCount / 4) * 100"></div>
+      </div>
+    </div>
+
+    <div class="apartado-stepper" role="tablist" aria-label="Evaluaciones médicas">
+      @for (item of apartados; track item.id; let i = $index) {
+      <button type="button" role="tab" class="apartado-step" [class.is-active]="apartadoActivo === i"
+        [class.is-done]="apartadoCompleto(item)" [attr.aria-selected]="apartadoActivo === i"
+        (click)="seleccionarApartado(i)">
+        <span class="apartado-step__num">
+          @if (apartadoCompleto(item)) {
+          <app-icon name="check" [size]="13" />
+          } @else {
+          {{ i + 1 }}
+          }
+        </span>
+        <span class="apartado-step__label">{{ item.titulo }}</span>
+      </button>
+      }
+    </div>
+
+    @if (apartados[apartadoActivo]; as apartado) {
+    @let idx = apartadoActivo;
+    <article class="apartado-stage" [class.apartado-stage--complete]="apartadoCompleto(apartado)"
+      [attr.data-examen]="apartado.id">
+      <header class="apartado-card__head">
+        <span class="apartado-card__icon" aria-hidden="true">
+          @switch (apartado.id) {
+          @case ('apartado-1') {
+          <app-icon name="medical" [size]="22" />
+          }
+          @case ('apartado-2') {
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 3h6" />
+            <path d="M10 3v6l-5 8.5A2 2 0 0 0 6.7 21h10.6a2 2 0 0 0 1.7-3.5L14 9V3" />
+            <path d="M8.5 14h7" />
+          </svg>
+          }
+          @case ('apartado-3') {
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          }
+          @default {
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path
+              d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            <path d="M3.22 12H9.5l1.5-2.5L13 14l1.5-2H21" />
+          </svg>
+          }
+          }
+        </span>
+
+        <div class="apartado-card__title">
+          <h3>{{ apartado.titulo }}</h3>
+        </div>
+
+        <span class="apartado-status" [class.apartado-status--ok]="apartadoCompleto(apartado)">
+          {{ apartadoCompleto(apartado) ? 'Completo' : 'Pendiente' }}
+        </span>
+      </header>
+
+      <div class="apartado-doc-field">
+        <span class="apartado-doc-label">Informe PDF *</span>
+
+        @if (apartado.archivo; as arch) {
+        <div class="archivo-completado">
+          <span class="archivo-completado__check" aria-hidden="true">
+            <app-icon name="check" [size]="15" />
+          </span>
+          <div class="archivo-completado__info">
+            <strong [title]="arch.name">{{ arch.name }}</strong>
+            <small>Documento adjuntado</small>
+          </div>
+          <button type="button" class="archivo-completado__remove" [disabled]="busy" aria-label="Eliminar PDF adjunto"
+            title="Eliminar PDF" (click)="eliminarArchivoApartado(idx)">
+            <app-icon name="close" [size]="14" />
+          </button>
+        </div>
+        } @else {
+        <label class="archivo-dropzone">
+          <app-icon name="file" [size]="18" />
+          <span>Adjuntar informe en PDF</span>
+          <input type="file" accept=".pdf,application/pdf" hidden [disabled]="busy"
+            (change)="adjuntarArchivoApartado(idx, $event)" />
+        </label>
+        }
+      </div>
+
+      <label class="field">
+        Comentario médico *
+        <textarea rows="3" [(ngModel)]="apartado.comentario" [name]="'comentario-' + idx" [disabled]="busy"
+          placeholder="Registra la observación de esta evaluación…"></textarea>
+      </label>
+
+      <footer class="apartado-carousel-nav">
+        <button type="button" class="btn btn-sm" [disabled]="idx === 0" (click)="apartadoAnterior()">
+          ‹ Anterior
+        </button>
+
+        <span class="apartado-carousel-count">
+          Evaluación {{ idx + 1 }} de {{ apartados.length }}
+        </span>
+
+        <button type="button" class="btn btn-sm" [disabled]="idx >= apartados.length - 1" (click)="apartadoSiguiente()">
+          Siguiente ›
+        </button>
+      </footer>
+    </article>
+    }
+
+    <div class="conclusion-box">
+      <label class="field">
+        Conclusión para RR. HH. *
+        <select [(ngModel)]="conclusion" name="conclusion" [disabled]="busy">
+          @for (c of conclusiones; track c) {
+          <option [value]="c">{{ c }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        {{ conclusion === 'No apto' ? 'Motivo autorizado para comunicar al postulante' : 'Observación administrativa
+        (opcional)' }}
+        <textarea rows="2" [(ngModel)]="observacion" name="observacion" [disabled]="busy"
+          placeholder="No ingreses diagnósticos ni resultados clínicos detallados"></textarea>
+      </label>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn" [disabled]="busy" (click)="guardarProgresoApartados()">
+        Guardar avance
+      </button>
+
+      <button type="button" class="btn btn-primary" [disabled]="busy || !apartadosCompletos"
+        (click)="solicitarConfirmacionEnvio()">
+        Enviar conclusión a RR. HH.
+      </button>
+    </div>
+    } @else {
+    <div class="confirm-send-box" [attr.data-conclusion]="conclusion">
+      <div class="confirm-send-hero">
+        <span class="confirm-send-hero__icon" aria-hidden="true">
+          @if (conclusion === 'No apto') {
+          <app-icon name="close" [size]="20" />
+          } @else {
+          <app-icon name="check" [size]="20" />
+          }
+        </span>
+        <div class="confirm-send-hero__text">
+          <h3>Confirmar envío a RR. HH.</h3>
+          <p>Se notificará el resultado final de <strong>{{ cita.nombre }}</strong></p>
+        </div>
+        <span class="etiqueta confirm-send-hero__badge"
+          [attr.data-tono]="conclusion === 'Apto' ? 'verde' : conclusion === 'No apto' ? 'rojo' : 'celeste'">
+          {{ conclusion }}
+        </span>
+      </div>
+
+      <div class="confirm-send-summary">
+        <span class="confirm-send-summary__label">Evaluaciones adjuntas (4 / 4)</span>
+        <ul class="confirm-send-list">
+          @for (ap of apartados; track ap.id) {
+          <li class="confirm-send-item">
+            <span class="confirm-send-item__check" aria-hidden="true">
+              <app-icon name="check" [size]="12" />
+            </span>
+            <div class="confirm-send-item__text">
+              <strong>{{ ap.titulo }}</strong>
+              <small>{{ ap.archivo?.name }}</small>
+            </div>
+          </li>
+          }
+        </ul>
+
+        @if (observacion.trim()) {
+        <div class="confirm-send-note">
+          <span>{{ conclusion === 'No apto' ? 'Motivo comunicado' : 'Observación administrativa' }}</span>
+          <p>{{ observacion }}</p>
+        </div>
+        }
+      </div>
+
+      @if (conclusion === 'No apto') {
+      <div class="confirm-send-callout confirm-send-callout--danger">
+        <strong>Acción definitiva:</strong> Al confirmar <strong>No apto</strong>, la postulación finalizará sin
+        reprogramación y se notificará al postulante sin exponer diagnósticos clínicos.
+      </div>
+      } @else {
+      <div class="confirm-send-callout confirm-send-callout--info">
+        RR. HH. recibirá únicamente la conclusión autorizada (<strong>{{ conclusion }}</strong>) para continuar con la
+        revisión final del postulante.
+      </div>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="btn" [disabled]="busy" (click)="confirmandoEnvio = false">
+          ‹ Volver y editar
+        </button>
+        <button type="button" class="btn btn-primary" [disabled]="busy" (click)="enviarResultadoARrhh()">
+          {{ busy ? 'Enviando…' : 'Confirmar envío a RR. HH.' }}
+        </button>
+      </div>
+    </div>
+    }
+  </div>
+</app-modal>
+}
+
+@if (citaInasistencia; as cita) {
+<app-modal title="Registrar inasistencia" (close)="cerrarInasistencia()">
+  <div class="atencion-modal">
+    <p>
+      Se registrará la inasistencia de <strong>{{ cita.nombre }}</strong> ({{ cita.hora }} · Sede {{ cita.sede }}). La
+      postulación finalizará y se notificará a RR. HH. y al postulante.
+    </p>
+
+    @if (modalError) {
+    <p class="feedback error" role="alert">{{ modalError }}</p>
+    }
+
+    <label class="field">
+      Motivo de la inasistencia *
+      <textarea rows="3" [(ngModel)]="motivoInasistencia" [disabled]="busy"
+        placeholder="Indica el motivo registrado"></textarea>
+    </label>
+
+    <div class="modal-actions">
+      <button type="button" class="btn" [disabled]="busy" (click)="cerrarInasistencia()">
+        Cancelar
+      </button>
+      <button type="button" class="btn btn-primary" [disabled]="busy || !motivoInasistencia.trim()"
+        (click)="confirmarInasistencia()">
+        {{ busy ? 'Registrando…' : 'Confirmar inasistencia' }}
+      </button>
+    </div>
+  </div>
+</app-modal>
 }

@@ -23,6 +23,7 @@ export interface ProgramacionExamen {
   fecha: string;
   hora: string;
   tipo: string;
+  recomendaciones?: string;
 }
 
 /** Estado de una solicitud de evaluación, tal como lo ve Salud Ocupacional. */
@@ -48,6 +49,7 @@ export interface SolicitudVista {
   estado: EstadoSolicitud;
   /** Fecha, hora y sede cuando ya está programada o realizada. */
   programacion?: string;
+  recomendaciones?: string;
   /** Dato de ejemplo para validar el diseño: no corresponde a una persona real. */
   demostracion: boolean;
 }
