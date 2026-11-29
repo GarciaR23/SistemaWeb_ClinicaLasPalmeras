@@ -16,6 +16,10 @@ import {
 } from '../models/postulante';
 import { DEMO_CANDIDATES } from '../models/postulantes-demostracion';
 import { Notifications } from '../../../core/services/notificaciones';
+import {
+  resolveProfilePhotoByEmail,
+  syncProfilePhotoByEmail,
+} from '../../../core/utils/foto-perfil';
 
 @Injectable({
   providedIn: 'root',
@@ -32,13 +36,18 @@ export class ApplicantsService {
   );
 
   async load(): Promise<void> {
-    if (!environment.demoMode) {
-      const state = await this.api.request<{
-        candidates: Candidate[];
-      }>('/state');
-
-      this.candidates.set(state.candidates);
+    if (environment.demoMode) {
+      this.candidates.set(
+        this.store.read<Candidate[]>('candidates', DEMO_CANDIDATES),
+      );
+      return;
     }
+
+    const state = await this.api.request<{
+      candidates: Candidate[];
+    }>('/state');
+
+    this.candidates.set(state.candidates);
   }
 
   private save(items: Candidate[]): void {
@@ -61,16 +70,24 @@ export class ApplicantsService {
     }
 
     const id = nextId(this.candidates());
+    const photoUrl =
+      data.photoUrl?.trim() ||
+      resolveProfilePhotoByEmail(this.store, data.email);
 
     this.save([
       {
         ...data,
+        ...(photoUrl ? { photoUrl } : {}),
         id,
         date: today(),
         status: 'En revisión',
       },
       ...this.candidates(),
     ]);
+
+    if (photoUrl) {
+      syncProfilePhotoByEmail(this.store, data.email, photoUrl);
+    }
 
     this.notifications.add(
       data.email,

@@ -1,4 +1,5 @@
 import { Component, inject, OnInit } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -40,6 +41,7 @@ type DetailModal =
   selector: 'app-candidate-page',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     FormsModule,
     ScheduleForm,
