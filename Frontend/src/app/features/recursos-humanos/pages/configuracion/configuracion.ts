@@ -6,7 +6,7 @@ import {
   PreferencesService,
 } from '../../services/servicio-preferencias';
 import { LocalStore } from '../../../../core/services/almacenamiento-local';
-import { Icon } from '../../../../shared/components/icono/icono';
+import { Session } from '../../../../core/services/sesion';
 import { environment } from '../../../../../environments/environment';
 import { Feedback } from '../../../../core/services/feedback';
 
@@ -20,12 +20,17 @@ interface Institution {
 @Component({
   selector: 'app-configuracion',
   standalone: true,
-  imports: [FormsModule, Icon],
+  imports: [FormsModule],
   templateUrl: './configuracion.html',
   styleUrl: './configuracion.scss',
 })
 export class Configuracion implements OnInit, OnDestroy {
   readonly preferences = inject(PreferencesService);
+  readonly session = inject(Session);
+
+  get isApplicant(): boolean {
+    return this.session.role() === 'applicant';
+  }
 
   private readonly store = inject(LocalStore);
   private readonly feedback = inject(Feedback);

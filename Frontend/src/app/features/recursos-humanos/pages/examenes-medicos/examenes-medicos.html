@@ -4,23 +4,13 @@
       <span class="eyebrow">Salud ocupacional</span>
       <h1>Exámenes médicos</h1>
     </div>
-
-    <button
-      type="button"
-      class="btn btn-primary"
-      [disabled]="loading"
-      (click)="openSchedule()"
-    >
-      <app-icon name="plus" [size]="19" />
-      Programar examen
-    </button>
   </header>
 
   @if (error) {
     <p class="feedback error" role="alert">{{ error }}</p>
   }
 
-  <section aria-label="Disponibilidad por sede">
+  <section aria-label="Sedes de atención">
     <div class="sites-grid">
       @for (site of service.sites; track site.name) {
         <button type="button" class="card site-card" (click)="openSite(site)" [attr.aria-label]="'Ver mapa de referencia de la sede ' + site.name">
@@ -33,65 +23,57 @@
             <p>{{ site.opening }} – {{ site.closing }}</p>
           </div>
 
-          <span
-            class="site-capacity"
-            [class.unavailable]="!loading && slots(site.name) === 0"
-          >
-            @if (loading) {
-              Cargando…
-            } @else {
-              {{ slots(site.name) }}
-              {{ slots(site.name) === 1 ? 'cupo' : 'cupos' }}
-            }
+          <span class="site-map-pill">
+            Ver mapa <span aria-hidden="true">↗</span>
           </span>
-          <small class="site-map-hint">Ver mapa <span aria-hidden="true">↗</span></small>
         </button>
       }
     </div>
-
-    <p class="availability-note">
-      Cupos para {{ capacityLabel }} 
-    </p>
   </section>
 
-  <section class="card filters-card">
-    <label class="field search-field">
-      Buscar postulante o sede
-
-      <div class="search-control">
-        <app-icon name="search" [size]="19" />
-
-        <input
-          type="search"
-          [(ngModel)]="query"
-          placeholder="Nombre, puesto o sede…"
-          autocomplete="off"
-        />
-      </div>
-    </label>
-
-    <label class="field date-field">
-      Fecha de evaluación
-
-      <input type="date" [(ngModel)]="selectedDate" />
+  <div class="barra-busqueda">
+    <label class="buscador" for="buscar-examen-medico">
+      <app-icon name="search" [size]="18" />
+      <input
+        id="buscar-examen-medico"
+        type="search"
+        [(ngModel)]="query"
+        (ngModelChange)="page = 1"
+        placeholder="Buscar por nombre, puesto o sede…"
+        autocomplete="off"
+      />
     </label>
 
     <button
       type="button"
-      class="btn btn-secondary clear-button"
-      [disabled]="!hasFilters || loading"
-      (click)="clearFilters()"
+      class="btn-filtros"
+      [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
+      [attr.aria-expanded]="filtrosAbiertos"
+      (click)="filtrosAbiertos = true"
     >
-      <app-icon name="close" [size]="17" />
-      Limpiar filtros
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="7" y1="12" x2="17" y2="12" />
+        <line x1="10" y1="18" x2="14" y2="18" />
+      </svg>
+      <span>Filtros</span>
+      @if (filtrosActivosCount > 0) {
+        <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
+      }
     </button>
-  </section>
+
+    @if (hasFilters) {
+      <button type="button" class="btn btn-secondary btn-limpiar" (click)="clearFilters()">
+        Limpiar filtros
+      </button>
+    }
+  </div>
 
   <section class="card table-card" [attr.aria-busy]="loading">
     <header class="section-heading">
       <div>
-        <h2>Próximas evaluaciones</h2>
-        <p>Disponibilidad y programación por sede</p>
+        <h2>Seguimiento de evaluaciones médicas</h2>
+        <p>Solicitudes enviadas a Salud Ocupacional y programación registrada</p>
       </div>
 
       @if (!loading) {
@@ -110,11 +92,11 @@
       <table>
         <thead>
           <tr>
-            <th scope="col">Candidato</th>
-            <th scope="col">Fecha</th>
-            <th scope="col">Hora</th>
-            <th scope="col">Sede</th>
-            <th scope="col" class="status-cell">Estado</th>
+            <th scope="col">Postulante</th>
+            <th scope="col" class="status-cell">Fecha</th>
+            <th scope="col" class="status-cell">Hora</th>
+            <th scope="col" class="status-cell">Lugar de atención</th>
+            <th scope="col" class="status-cell">Acción</th>
           </tr>
         </thead>
 
@@ -126,44 +108,44 @@
               </td>
             </tr>
           } @else {
-            @for (appointment of rows; track appointment.id) {
+            @for (row of pagedRows; track row.applicationId) {
               <tr>
                 <td>
                   <div class="person-cell">
-                    <app-avatar-postulante [id]="appointment.applicationId" [nombre]="name(appointment.applicationId)" [puesto]="role(appointment.applicationId)" [experiencia]="candidate(appointment.applicationId)?.experience ?? ''" [ubicacion]="candidate(appointment.applicationId)?.location ?? ''" size="small" />
+                    <app-avatar-postulante [id]="row.applicationId" [nombre]="row.name" [puesto]="row.role" [experiencia]="row.experience" [ubicacion]="row.location" size="small" />
 
                     <div>
-                      <strong>
-                        {{ name(appointment.applicationId) }}
-                      </strong>
-
-                      <small>
-                        {{ role(appointment.applicationId) }}
-                      </small>
+                      <strong>{{ row.name }}</strong>
+                      <small>{{ row.role }}</small>
                     </div>
                   </div>
                 </td>
 
-                <td class="date-cell">
-                  {{ formatDate(appointment.date) }}
+                <td class="date-cell status-cell">
+                  @if (row.date) {
+                    {{ formatDate(row.date) }}
+                  } @else {
+                    <span class="muted">Por programar</span>
+                  }
                 </td>
-
-                <td>
-                  <span class="time-chip">
-                    {{ appointment.time }}
-                  </span>
-                </td>
-
-                <td>{{ appointment.site || 'Sin sede' }}</td>
 
                 <td class="status-cell">
-                  @if (status(appointment.applicationId)) {
-                    <app-badge
-                      [status]="status(appointment.applicationId)"
-                    />
+                  @if (row.time) {
+                    <span class="time-chip">{{ row.time }}</span>
                   } @else {
-                    <span class="muted">Sin información</span>
+                    <span class="muted">—</span>
                   }
+                </td>
+
+                <td class="status-cell">{{ row.site ? 'Sede ' + row.site : 'Por asignar' }}</td>
+
+                <td class="status-cell">
+                  <a
+                    class="btn btn-profile"
+                    [routerLink]="['/recursos-humanos/postulantes', row.applicationId]"
+                  >
+                    Ver perfil
+                  </a>
                 </td>
               </tr>
             } @empty {
@@ -173,7 +155,7 @@
                     <app-icon name="medical" [size]="30" />
 
                     <strong>
-                      No hay evaluaciones para estos filtros
+                      No hay solicitudes o evaluaciones médicas para estos filtros
                     </strong>
 
                     <p>
@@ -187,50 +169,135 @@
         </tbody>
       </table>
     </div>
-  </section>
 
-  <!-- Conserva la consulta de resultados cuando existan. -->
-  @if (!loading && service.fitness().length > 0) {
-    <section class="card">
-      <header class="section-heading">
-        <div>
-          <h2>Resultados de aptitud</h2>
-          <p>Conclusiones registradas por Salud Ocupacional</p>
-        </div>
-      </header>
+    @if (!loading && totalPages > 1) {
+      <nav class="carousel-pager" aria-label="Paginación de exámenes médicos">
+        <button
+          type="button"
+          class="carousel-btn"
+          [disabled]="currentPage === 1"
+          (click)="prevPage()"
+        >
+          <app-icon name="back" [size]="16" />
+          Anterior
+        </button>
 
-      @for (fitness of filteredFitness; track fitness.id) {
-        <div class="fitness-row">
-          <div class="person-cell">
-            <app-avatar-postulante [id]="fitness.applicationId" [nombre]="name(fitness.applicationId)" [puesto]="role(fitness.applicationId)" [experiencia]="candidate(fitness.applicationId)?.experience ?? ''" [ubicacion]="candidate(fitness.applicationId)?.location ?? ''" size="small" />
-
-            <div>
-              <strong>{{ name(fitness.applicationId) }}</strong>
-              <small>{{ role(fitness.applicationId) }}</small>
-            </div>
-          </div>
-
-          @if (fitness.conclusion === 'Apto') {
-            <span class="apto-pill">
-              <span class="apto-pill__icon" aria-hidden="true">
-                <app-icon name="check" [size]="12" />
-              </span>
-              <strong>Apto</strong>
-            </span>
-          } @else {
-            <span class="fitness-conclusion">
-              {{ fitness.conclusion }}
-            </span>
+        <div class="carousel-dots">
+          @for (p of pageNumbers; track p) {
+            <button
+              type="button"
+              class="carousel-dot"
+              [class.is-active]="p === currentPage"
+              [attr.aria-current]="p === currentPage ? 'page' : null"
+              (click)="goToPage(p)"
+            >
+              {{ p }}
+            </button>
           }
         </div>
-      } @empty {
-        <p class="empty-cell">
-          No hay resultados para esta búsqueda.
-        </p>
-      }
-    </section>
-  }
+
+        <button
+          type="button"
+          class="carousel-btn"
+          [disabled]="currentPage === totalPages"
+          (click)="nextPage()"
+        >
+          Siguiente
+          <app-icon name="arrow" [size]="16" />
+        </button>
+      </nav>
+    }
+  </section>
 </div>
+
+@if (filtrosAbiertos) {
+  <div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
+    <aside
+      class="offcanvas-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtros de exámenes médicos"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="offcanvas-header">
+        <div>
+          <span class="offcanvas-eyebrow">Refinar seguimiento</span>
+          <h2>Filtros médicos</h2>
+        </div>
+
+        <button
+          type="button"
+          class="offcanvas-close"
+          aria-label="Cerrar filtros"
+          (click)="filtrosAbiertos = false"
+        >
+          <app-icon name="close" [size]="18" />
+        </button>
+      </header>
+
+      <div class="offcanvas-body">
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-fecha-med">Fecha de evaluación</label>
+          <input
+            id="offcanvas-fecha-med"
+            class="offcanvas-input"
+            type="date"
+            [(ngModel)]="selectedDate"
+          />
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-sede-med">Sede</label>
+          <div class="select-wrap">
+            <select id="offcanvas-sede-med" class="offcanvas-select" [(ngModel)]="siteFilter">
+              <option value="Todas">Todas las sedes</option>
+              @for (site of service.sites; track site.name) {
+                <option [value]="site.name">{{ site.name }}</option>
+              }
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-estado-med">Estado de solicitud</label>
+          <div class="select-wrap">
+            <select id="offcanvas-estado-med" class="offcanvas-select" [(ngModel)]="statusFilter">
+              <option value="Todos">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Programada">Programada</option>
+              <option value="Atendida">Atendida</option>
+              <option value="Resultado recibido">Resultado recibido</option>
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <footer class="offcanvas-footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="!hasFilters"
+          (click)="clearFilters()"
+        >
+          Limpiar filtros
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="filtrosAbiertos = false"
+        >
+          Aplicar filtros
+        </button>
+      </footer>
+    </aside>
+  </div>
+}
 
 @if (selectedSite; as site) {
   <app-modal [title]="'Sede ' + site.name" [wide]="true" (close)="selectedSite = null">
@@ -239,139 +306,5 @@
       <iframe [src]="mapEmbedUrl" [title]="'Mapa de referencia de ' + site.name" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       <a class="btn btn-primary" [href]="mapsLink(site.name)" target="_blank" rel="noopener noreferrer">Abrir indicaciones en Google Maps <span aria-hidden="true">↗</span></a>
     </div>
-  </app-modal>
-}
-
-@if (open) {
-  <app-modal
-    title="Programar examen médico"
-    (close)="closeSchedule()"
-  >
-    <form
-      #form="ngForm"
-      class="schedule-form"
-      (ngSubmit)="create(form)"
-    >
-      <p class="form-description">
-        Selecciona un postulante, una sede y un horario disponible.
-      </p>
-
-      <label class="field">
-        Postulante *
-
-        <select
-          name="applicationId"
-          [(ngModel)]="draft.applicationId"
-          [disabled]="busy"
-          required
-        >
-          <option [ngValue]="0" disabled>
-            Selecciona un postulante
-          </option>
-
-          @for (candidate of eligibleCandidates; track candidate.id) {
-            <option [ngValue]="candidate.id">
-              {{ candidate.name }} · {{ candidate.role }}
-            </option>
-          }
-        </select>
-      </label>
-
-      @if (!eligibleCandidates.length) {
-        <p class="form-hint">
-          No hay postulantes disponibles. Deben estar en Entrevista
-          o Solicitud médica y no tener otra cita pendiente.
-        </p>
-      }
-
-      <div class="form-grid">
-        <label class="field">
-          Fecha *
-
-          <input
-            type="date"
-            name="date"
-            [(ngModel)]="draft.date"
-            [min]="minimumDate"
-            [disabled]="busy"
-            required
-            (ngModelChange)="resetTime()"
-          />
-        </label>
-
-        <label class="field">
-          Sede *
-
-          <select
-            name="site"
-            [(ngModel)]="draft.site"
-            [disabled]="busy"
-            required
-            (ngModelChange)="resetTime()"
-          >
-            <option value="" disabled>Selecciona una sede</option>
-
-            @for (site of service.sites; track site.name) {
-              <option [value]="site.name">
-                {{ site.name }}
-              </option>
-            }
-          </select>
-        </label>
-      </div>
-
-      <label class="field">
-        Hora *
-
-        <select
-          name="time"
-          [(ngModel)]="draft.time"
-          [disabled]="busy || !draft.site || !draft.date"
-          required
-        >
-          <option value="" disabled>Selecciona un horario</option>
-
-          @for (time of availableTimes; track time) {
-            <option [value]="time">{{ time }}</option>
-          }
-        </select>
-      </label>
-
-      @if (draft.site && draft.date && !availableTimes.length) {
-        <p class="form-hint">
-          No hay horarios disponibles para esta sede y fecha.
-        </p>
-      }
-
-      @if (formError) {
-        <p class="feedback error" role="alert">
-          {{ formError }}
-        </p>
-      }
-
-      <div class="modal-actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          [disabled]="busy"
-          (click)="closeSchedule()"
-        >
-          Cancelar
-        </button>
-
-        <button
-          type="submit"
-          class="btn btn-primary"
-          [disabled]="
-            busy ||
-            form.invalid ||
-            !draft.applicationId ||
-            !availableTimes.length
-          "
-        >
-          {{ busy ? 'Guardando…' : 'Programar examen' }}
-        </button>
-      </div>
-    </form>
   </app-modal>
 }

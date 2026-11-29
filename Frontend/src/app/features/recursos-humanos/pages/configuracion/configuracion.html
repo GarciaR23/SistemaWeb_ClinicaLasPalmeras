@@ -1,6 +1,6 @@
 <div class="settings-page">
   <header class="page-heading">
-    <span class="eyebrow">Administración</span>
+    <span class="eyebrow">{{ isApplicant ? 'Preferencias del postulante' : 'Administración' }}</span>
     <h1>Configuración</h1>
   </header>
 
@@ -132,7 +132,8 @@
       </section>
 
       <div class="bottom-grid">
-        <section class="card institution-card">
+        @if (!isApplicant) {
+          <section class="card institution-card">
           <header class="card-heading">
             <h2>Datos de la institución</h2>
             <p>Información visible en comunicaciones</p>
@@ -227,6 +228,7 @@
             </label>
           </div>
         </section>
+        }
 
         <section class="card notifications-card">
           <header class="card-heading">
@@ -269,22 +271,24 @@
               />
             </label>
 
-            <label class="notification-row">
-              <span class="notification-copy">
-                <strong>Nuevos postulantes</strong>
-                <small>Cuando ingrese una nueva postulación</small>
-              </span>
+            @if (!isApplicant) {
+              <label class="notification-row">
+                <span class="notification-copy">
+                  <strong>Nuevos postulantes</strong>
+                  <small>Cuando ingrese una nueva postulación</small>
+                </span>
 
-              <input
-                class="switch-input"
-                type="checkbox"
-                role="switch"
-                name="candidateNotifications"
-                [(ngModel)]="appearance.candidate"
-                [disabled]="busy"
-                aria-label="Notificaciones de nuevos postulantes"
-              />
-            </label>
+                <input
+                  class="switch-input"
+                  type="checkbox"
+                  role="switch"
+                  name="candidateNotifications"
+                  [(ngModel)]="appearance.candidate"
+                  [disabled]="busy"
+                  aria-label="Notificaciones de nuevos postulantes"
+                />
+              </label>
+            }
           </div>
         </section>
       </div>

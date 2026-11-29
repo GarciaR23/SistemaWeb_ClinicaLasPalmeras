@@ -1,19 +1,43 @@
 import { Component, inject, OnInit } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { HealthService, MedicalSite } from '../../services/servicio-resultados-medicos';
 import { ApplicantsService } from '../../services/servicio-postulantes';
-import { Badge } from '../../../../shared/components/badge/badge';
+import { LocalStore } from '../../../../core/services/almacenamiento-local';
+import { Notifications } from '../../../../core/services/notificaciones';
+import { Feedback } from '../../../../core/services/feedback';
+import { ApartadoResultado } from '../../../salud-ocupacional/models/resultado-aptitud';
 import { Icon } from '../../../../shared/components/icono/icono';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { AvatarPostulante } from '../../../../shared/components/avatar-postulante/avatar-postulante';
-import { Feedback } from '../../../../core/services/feedback';
+
+export type MedicalTrackingStatus =
+  | 'Pendiente'
+  | 'Programada'
+  | 'Atendida'
+  | 'Resultado recibido';
+
+export interface MedicalTrackingRow {
+  applicationId: number;
+  name: string;
+  role: string;
+  experience: string;
+  location: string;
+  date: string;
+  time: string;
+  site: string;
+  trackingStatus: MedicalTrackingStatus;
+  acceptedDocs: number;
+  totalDocs: number;
+  allDocsAccepted: boolean;
+}
 
 @Component({
   selector: 'app-examenes-medicos',
   standalone: true,
-  imports: [FormsModule, Badge, Icon, Modal, AvatarPostulante],
+  imports: [FormsModule, RouterLink, Icon, Modal, AvatarPostulante],
   templateUrl: './examenes-medicos.html',
   styleUrl: './examenes-medicos.scss',
 })
@@ -21,32 +45,54 @@ export class ExamenesMedicos implements OnInit {
   readonly service = inject(HealthService);
   readonly applicants = inject(ApplicantsService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly store = inject(LocalStore);
+  private readonly notifications = inject(Notifications);
   private readonly feedback = inject(Feedback);
 
   query = '';
+  statusFilter = 'Todos';
+  siteFilter = 'Todas';
+  filtrosAbiertos = false;
+  page = 1;
+  readonly pageSize = 5;
 
   // Vacío para mostrar las evaluaciones al abrir la página.
   selectedDate = '';
 
   loading = true;
-  open = false;
-  busy = false;
-
   error = '';
-  formError = '';
-  notice = '';
   selectedSite: MedicalSite | null = null;
   private cachedMapSite = '';
   private cachedMapUrl: SafeResourceUrl | null = null;
 
-  draft = this.emptyDraft();
+  reviewRow: MedicalTrackingRow | null = null;
+  reviewSections: ApartadoResultado[] = [];
+  viewedDocs: Record<string, boolean> = {};
+  previewPdfTitle = '';
+  previewPdfRawUrl = '';
+  previewPdfUrl: SafeResourceUrl | null = null;
+  rejectingSection: ApartadoResultado | null = null;
+  rejectReason = '';
+  rejectError = '';
 
   get minimumDate(): string {
     return this.dateKey(new Date());
   }
 
   get hasFilters(): boolean {
-    return Boolean(this.query || this.selectedDate);
+    return Boolean(
+      this.selectedDate ||
+        this.statusFilter !== 'Todos' ||
+        this.siteFilter !== 'Todas',
+    );
+  }
+
+  get filtrosActivosCount(): number {
+    let count = 0;
+    if (this.selectedDate) count++;
+    if (this.statusFilter !== 'Todos') count++;
+    if (this.siteFilter !== 'Todas') count++;
+    return count;
   }
 
   get capacityDate(): string {
@@ -59,76 +105,95 @@ export class ExamenesMedicos implements OnInit {
       : 'hoy';
   }
 
-  get rows() {
+  get rows(): MedicalTrackingRow[] {
     const query = this.query.trim().toLocaleLowerCase('es');
+    const appointments = this.service.appointments();
+    const fitnessList = this.service.fitness();
 
-    return this.service
-      .appointments()
-      .filter((appointment) => {
-        const candidate = this.candidate(appointment.applicationId);
+    return this.applicants
+      .candidates()
+      .filter((c) =>
+        ['Solicitud médica', 'Examen médico', 'Evaluado'].includes(c.status),
+      )
+      .map((c): MedicalTrackingRow => {
+        const appt = appointments.find((a) => a.applicationId === c.id);
+        const hasFitness = fitnessList.some((f) => f.applicationId === c.id);
+        let trackingStatus: MedicalTrackingStatus = 'Pendiente';
 
-        const text = [
-          candidate?.name,
-          candidate?.role,
-          appointment.site,
-        ]
+        if (hasFitness || ['Evaluado', 'Contratado'].includes(c.status)) {
+          trackingStatus = 'Resultado recibido';
+        } else if (appt?.attendanceStatus === 'Atendida') {
+          trackingStatus = 'Atendida';
+        } else if (appt || c.status === 'Examen médico') {
+          trackingStatus = 'Programada';
+        }
+
+        const sections = this.sectionsFor(c.id);
+        const acceptedDocs = sections.filter((s) => s.rrhhStatus === 'Aceptado').length;
+
+        return {
+          applicationId: c.id,
+          name: c.name,
+          role: c.role,
+          experience: c.experience,
+          location: c.location,
+          date: appt?.date ?? '',
+          time: appt?.time ?? '',
+          site: appt?.site ?? '',
+          trackingStatus,
+          acceptedDocs,
+          totalDocs: sections.length,
+          allDocsAccepted: sections.length === 4 && acceptedDocs === 4,
+        };
+      })
+      .filter((row) => {
+        const text = [row.name, row.role, row.site]
           .filter(Boolean)
           .join(' ')
           .toLocaleLowerCase('es');
-
-        return (
-          (!this.selectedDate ||
-            appointment.date === this.selectedDate) &&
-          (!query || text.includes(query))
-        );
+        const matchesStatus =
+          this.statusFilter === 'Todos' || row.trackingStatus === this.statusFilter;
+        const matchesSite =
+          this.siteFilter === 'Todas' || row.site === this.siteFilter;
+        const matchesDate = !this.selectedDate || row.date === this.selectedDate;
+        const matchesQuery = !query || text.includes(query);
+        return matchesStatus && matchesSite && matchesDate && matchesQuery;
       })
-      .sort((first, second) =>
-        `${first.date}T${first.time}`.localeCompare(
-          `${second.date}T${second.time}`,
-        ),
-      );
+      .sort((a, b) => {
+        if (!a.date && !b.date) return b.applicationId - a.applicationId;
+        if (!a.date) return -1;
+        if (!b.date) return 1;
+        return `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`);
+      });
   }
 
-  get filteredFitness() {
-    const query = this.query.trim().toLocaleLowerCase('es');
-
-    return this.service.fitness().filter((item) => {
-      const text = [
-        this.name(item.applicationId),
-        this.role(item.applicationId),
-      ]
-        .join(' ')
-        .toLocaleLowerCase('es');
-
-      return !query || text.includes(query);
-    });
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.rows.length / this.pageSize));
   }
 
-  get eligibleCandidates() {
-    const pendingIds = new Set(
-      this.service
-        .appointments()
-        .filter(
-          (appointment) =>
-            new Date(
-              `${appointment.date}T${appointment.time}:00`,
-            ).getTime() > Date.now(),
-        )
-        .map((appointment) => appointment.applicationId),
-    );
-
-    return this.applicants.candidates().filter(
-      (candidate) =>
-        ['Entrevista', 'Solicitud médica'].includes(candidate.status) &&
-        !pendingIds.has(candidate.id),
-    );
+  get currentPage(): number {
+    return Math.min(this.page, this.totalPages);
   }
 
-  get availableTimes(): string[] {
-    return this.service.availableSlots(
-      this.draft.site,
-      this.draft.date,
-    );
+  get pagedRows(): MedicalTrackingRow[] {
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.rows.slice(start, start + this.pageSize);
+  }
+
+  get pageNumbers(): number[] {
+    return Array.from({ length: this.totalPages }, (_, i) => i + 1);
+  }
+
+  prevPage(): void {
+    if (this.currentPage > 1) this.page = this.currentPage - 1;
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) this.page = this.currentPage + 1;
+  }
+
+  goToPage(p: number): void {
+    this.page = p;
   }
 
   openSite(site: MedicalSite): void { this.selectedSite = site; }
@@ -214,82 +279,106 @@ export class ExamenesMedicos implements OnInit {
   clearFilters(): void {
     this.query = '';
     this.selectedDate = '';
+    this.statusFilter = 'Todos';
+    this.siteFilter = 'Todas';
+    this.page = 1;
   }
 
-  openSchedule(): void {
-    this.formError = '';
-    this.notice = '';
-
-    this.draft = {
-      ...this.emptyDraft(),
-      date:
-        this.selectedDate && this.selectedDate >= this.minimumDate
-          ? this.selectedDate
-          : this.minimumDate,
-    };
-
-    this.open = true;
+  private sectionsFor(applicationId: number): ApartadoResultado[] {
+    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
+      'medical-clinical-sections',
+      {},
+    );
+    return (
+      mapa[String(applicationId)] ?? [
+        { id: 'apartado-1', titulo: 'Apartado 1', comentario: '' },
+        { id: 'apartado-2', titulo: 'Apartado 2', comentario: '' },
+        { id: 'apartado-3', titulo: 'Apartado 3', comentario: '' },
+        { id: 'apartado-4', titulo: 'Apartado 4', comentario: '' },
+      ]
+    );
   }
 
-  closeSchedule(): void {
-    if (this.busy) return;
-
-    this.open = false;
-    this.formError = '';
+  private saveSections(applicationId: number, sections: ApartadoResultado[]): void {
+    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
+      'medical-clinical-sections',
+      {},
+    );
+    mapa[String(applicationId)] = sections;
+    this.store.write('medical-clinical-sections', mapa, false);
   }
 
-  resetTime(): void {
-    this.draft.time = '';
-    this.formError = '';
+  openDocsReview(row: MedicalTrackingRow): void {
+    this.reviewRow = row;
+    this.reviewSections = this.sectionsFor(row.applicationId);
   }
 
-  async create(form: NgForm): Promise<void> {
-    if (this.busy) return;
+  closeDocsReview(): void {
+    this.reviewRow = null;
+    this.reviewSections = [];
+  }
 
-    form.control.markAllAsTouched();
+  openSectionPdf(sec: ApartadoResultado): void {
+    if (!sec.archivo?.url) return;
+    this.viewedDocs[sec.id] = true;
+    this.previewPdfTitle = `${sec.titulo} · ${sec.archivo.name}`;
+    this.previewPdfRawUrl = sec.archivo.url;
+    this.previewPdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(sec.archivo.url);
+  }
 
-    if (form.invalid || !this.draft.applicationId) return;
+  closePdfPreview(): void {
+    this.previewPdfTitle = '';
+    this.previewPdfRawUrl = '';
+    this.previewPdfUrl = null;
+  }
 
-    this.formError = '';
+  acceptSection(sec: ApartadoResultado): void {
+    if (!this.reviewRow) return;
+    this.reviewSections = this.reviewSections.map((item) =>
+      item.id === sec.id
+        ? { ...item, rrhhStatus: 'Aceptado', rrhhRejectionReason: undefined }
+        : item,
+    );
+    this.saveSections(this.reviewRow.applicationId, this.reviewSections);
+    this.feedback.show(
+      'success',
+      'Resultado médico aceptado',
+      `"${sec.titulo}" fue validado correctamente.`,
+    );
+  }
 
-    if (!this.availableTimes.includes(this.draft.time)) {
-      this.formError = 'Selecciona un horario disponible.';
+  openRejectSection(sec: ApartadoResultado): void {
+    this.rejectingSection = sec;
+    this.rejectReason = '';
+    this.rejectError = '';
+  }
+
+  confirmRejectSection(): void {
+    if (!this.reviewRow || !this.rejectingSection) return;
+    if (!this.rejectReason.trim()) {
+      this.rejectError = 'Ingresa el motivo del rechazo.';
       return;
     }
-
-    this.busy = true;
-
-    try {
-      await this.service.schedule(
-        Number(this.draft.applicationId),
-        this.draft.date,
-        this.draft.time,
-        this.draft.site,
-      );
-
-      this.clearFilters();
-      this.open = false;
-      this.notice = 'Examen médico programado correctamente.';
-      this.feedback.show('success', 'Examen programado', 'La cita quedó agregada a la agenda de Salud Ocupacional.');
-      this.draft = this.emptyDraft();
-    } catch (error) {
-      this.formError =
-        error instanceof Error
-          ? error.message
-          : 'No se pudo programar el examen.';
-      this.feedback.show('error', 'No se pudo programar el examen', this.formError);
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  private emptyDraft() {
-    return {
-      applicationId: 0,
-      date: this.dateKey(new Date()),
-      time: '',
-      site: '',
-    };
+    const reason = this.rejectReason.trim();
+    const target = this.rejectingSection;
+    this.reviewSections = this.reviewSections.map((item) =>
+      item.id === target.id
+        ? { ...item, rrhhStatus: 'Rechazado', rrhhRejectionReason: reason }
+        : item,
+    );
+    this.saveSections(this.reviewRow.applicationId, this.reviewSections);
+    this.notifications.add(
+      'salud@clinicapalmeras.com',
+      'Resultado médico observado por RR. HH.',
+      `${target.titulo} de ${this.reviewRow.name} fue rechazado: ${reason}`,
+      { role: 'health', route: '/salud-ocupacional/agenda' },
+    );
+    this.rejectingSection = null;
+    this.feedback.show(
+      'rejection',
+      'Resultado rechazado',
+      `Se registró el motivo de rechazo para "${target.titulo}".`,
+    );
   }
 
   private dateKey(value: Date): string {

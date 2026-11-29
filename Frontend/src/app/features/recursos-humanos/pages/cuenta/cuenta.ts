@@ -8,6 +8,7 @@ import {
 } from '../../../../core/services/sesion';
 import { ApiClient } from '../../../../core/services/cliente-api';
 import { PreferencesService } from '../../services/servicio-preferencias';
+import { ServicioPerfilPostulante } from '../../../postulante/services/servicio-perfil';
 import { Icon } from '../../../../shared/components/icono/icono';
 import { iniciales } from '../../../../core/utils/formato';
 import { environment } from '../../../../../environments/environment';
@@ -23,6 +24,11 @@ import { Feedback } from '../../../../core/services/feedback';
 export class AccountPage implements OnInit {
   readonly session = inject(Session);
   readonly preferences = inject(PreferencesService);
+  private readonly perfilPostulante = inject(ServicioPerfilPostulante);
+
+  get isApplicant(): boolean {
+    return this.session.role() === 'applicant';
+  }
 
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
@@ -92,6 +98,17 @@ export class AccountPage implements OnInit {
           };
         }
 
+        if (this.isApplicant) {
+          const p = this.perfilPostulante.perfil();
+          this.draft = {
+            name: p.nombre || this.draft.name,
+            phone: p.telefono || this.draft.phone,
+            location: p.ubicacion || this.draft.location,
+            dni: p.dni || this.draft.dni,
+            experience: p.experiencia || this.draft.experience,
+          };
+        }
+
         this.splitName();
       }
     } catch {
@@ -102,7 +119,7 @@ export class AccountPage implements OnInit {
   }
 
   async save(form: NgForm): Promise<void> {
-    if (this.busy || this.loading) return;
+    if (this.busy || this.loading || (this.mode !== 'settings' && this.isApplicant)) return;
 
     form.control.markAllAsTouched();
 

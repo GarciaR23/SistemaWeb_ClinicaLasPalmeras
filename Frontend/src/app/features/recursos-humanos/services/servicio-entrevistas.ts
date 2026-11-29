@@ -5,12 +5,14 @@ import {
   nextId,
 } from '../../../core/services/almacenamiento-local';
 import { ApiClient } from '../../../core/services/cliente-api';
+import { Notifications } from '../../../core/services/notificaciones';
 import { ApplicantsService } from './servicio-postulantes';
 import { environment } from '../../../../environments/environment';
 
 import {
   Appointment,
   InterviewEvaluation,
+  InterviewModality,
 } from '../models/entrevista';
 
 @Injectable({ providedIn: 'root' })
@@ -18,6 +20,7 @@ export class InterviewsService {
   private readonly store = inject(LocalStore);
   private readonly api = inject(ApiClient);
   private readonly applicants = inject(ApplicantsService);
+  private readonly notifications = inject(Notifications);
 
   readonly appointments = signal<Appointment[]>(
     environment.demoMode
@@ -88,13 +91,17 @@ export class InterviewsService {
       (candidate, index) => {
         const date = new Date(`${today}T12:00:00Z`);
         date.setUTCDate(date.getUTCDate() + index + 1);
+        const esVirtual = index === 1;
+        const link = 'https://meet.google.com/palmeras-entrevista';
 
         return {
           id: index + 1,
           applicationId: candidate.id,
           date: date.toISOString().slice(0, 10),
           time: times[index]!,
-          place: places[index]!,
+          modality: esVirtual ? 'Virtual' : 'Presencial',
+          place: esVirtual ? link : places[index]!,
+          ...(esVirtual ? { meetingLink: link } : {}),
         };
       },
     );
@@ -109,11 +116,22 @@ export class InterviewsService {
     date: string,
     time: string,
     place: string,
+    modality: InterviewModality = 'Presencial',
+    meetingLink?: string,
   ): Promise<void> {
-    const location = place.trim();
+    const link = meetingLink?.trim() ?? '';
+    const location = modality === 'Virtual' ? link || 'Reunión virtual' : place.trim();
 
-    if (!date || !time || !location) {
-      throw new Error('Completa la fecha, hora y lugar.');
+    if (!date || !time) {
+      throw new Error('Completa la fecha y hora.');
+    }
+
+    if (modality === 'Presencial' && !location) {
+      throw new Error('Completa el lugar de la entrevista presencial.');
+    }
+
+    if (modality === 'Virtual' && !link) {
+      throw new Error('Ingresa el enlace de la reunión virtual.');
     }
 
     if (!environment.demoMode) {
@@ -122,6 +140,8 @@ export class InterviewsService {
         date,
         time,
         place: location,
+        modality,
+        ...(modality === 'Virtual' ? { meetingLink: link } : {}),
       });
 
       await this.load();
@@ -129,14 +149,16 @@ export class InterviewsService {
       return;
     }
 
-    const conflict = this.appointments().some(
-      (appointment) =>
-        appointment.date === date &&
-        appointment.time === time &&
-        appointment.place?.trim().toLowerCase() ===
-          location.toLowerCase() &&
-        appointment.applicationId !== applicationId,
-    );
+    const conflict =
+      modality === 'Presencial' &&
+      this.appointments().some(
+        (appointment) =>
+          appointment.date === date &&
+          appointment.time === time &&
+          appointment.modality !== 'Virtual' &&
+          appointment.place?.trim().toLowerCase() === location.toLowerCase() &&
+          appointment.applicationId !== applicationId,
+      );
 
     if (conflict) {
       throw new Error(
@@ -155,6 +177,9 @@ export class InterviewsService {
       date,
       time,
       place: location,
+      modality,
+      ...(modality === 'Virtual' ? { meetingLink: link } : {}),
+      ...(previous ? { rescheduled: true } : {}),
     };
 
     const items = [
@@ -168,6 +193,18 @@ export class InterviewsService {
     this.appointments.set(items);
 
     await this.applicants.status(applicationId, 'Entrevista');
+
+    const candidate = this.applicants.candidates().find((c) => c.id === applicationId);
+    if (candidate) {
+      const detalleLugar =
+        modality === 'Virtual' ? `Modalidad virtual · Enlace: ${link}` : `Modalidad presencial · Lugar: ${location}`;
+      this.notifications.add(
+        candidate.email,
+        'Entrevista programada',
+        `Tu entrevista para ${candidate.role} es el ${date} a las ${time}. ${detalleLugar}`,
+        { role: 'applicant', route: '/postulante/mis-entrevistas' },
+      );
+    }
   }
 
   async evaluate(
