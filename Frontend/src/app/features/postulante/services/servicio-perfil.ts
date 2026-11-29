@@ -2,7 +2,12 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { LocalStore } from '../../../core/services/almacenamiento-local';
 import { Notifications } from '../../../core/services/notificaciones';
 import { Session } from '../../../core/services/sesion';
+import {
+  resolveProfilePhotoByEmail,
+  syncProfilePhotoByEmail,
+} from '../../../core/utils/foto-perfil';
 import { CandidateDocument } from '../../recursos-humanos/models/postulante';
+import { ApplicantsService } from '../../recursos-humanos/services/servicio-postulantes';
 
 export interface PerfilPostulante {
   nombre: string;
@@ -31,6 +36,7 @@ export class ServicioPerfilPostulante {
   private readonly store = inject(LocalStore);
   private readonly session = inject(Session);
   private readonly notifications = inject(Notifications);
+  private readonly applicants = inject(ApplicantsService, { optional: true });
 
   private readonly _version = signal(0);
 
@@ -48,7 +54,14 @@ export class ServicioPerfilPostulante {
     this._version();
     const user = this.session.user();
     const saved = this.store.read<PerfilPostulante | null>(this.storageKey(), null);
-    if (saved) return saved;
+    const email = saved?.correo || user?.email || '';
+    const syncedPhoto = saved?.photoUrl?.trim()
+      ? saved.photoUrl
+      : resolveProfilePhotoByEmail(this.store, email);
+
+    if (saved) {
+      return syncedPhoto ? { ...saved, photoUrl: syncedPhoto } : saved;
+    }
 
     return {
       nombre: user?.name ?? '',
@@ -60,6 +73,7 @@ export class ServicioPerfilPostulante {
       pretensionSalarial: '',
       disponibilidad: '',
       ubicacion: '',
+      ...(syncedPhoto ? { photoUrl: syncedPhoto } : {}),
     };
   });
 
@@ -85,6 +99,10 @@ export class ServicioPerfilPostulante {
 
   guardar(datos: PerfilPostulante): void {
     this.store.write(this.storageKey(), datos, false);
+    if (datos.photoUrl?.trim()) {
+      syncProfilePhotoByEmail(this.store, datos.correo, datos.photoUrl);
+      void this.applicants?.load();
+    }
     this._version.update((v) => v + 1);
   }
 

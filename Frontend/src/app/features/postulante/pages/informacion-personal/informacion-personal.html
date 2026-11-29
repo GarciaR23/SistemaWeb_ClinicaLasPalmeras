@@ -122,10 +122,10 @@
           <input
             name="ubicacion"
             [(ngModel)]="borrador.ubicacion"
-            placeholder="Ej. Miraflores"
+            placeholder="Ej. Miraflores, Lima"
             autocomplete="address-level2"
-            (keydown)="onNoSpaceTabKeydown($event)"
-            (input)="onNoSpaceInput($event, 'ubicacion')"
+            (keydown)="onLocationKeydown($event)"
+            (input)="onLocationInput($event)"
           />
         </label>
 
@@ -140,17 +140,12 @@
 
         <label class="campo">
           Pretensión salarial (S/) *
-          <input
-            name="pretensionSalarial"
-            [(ngModel)]="borrador.pretensionSalarial"
-            required
-            pattern="[0-9]{3,6}"
-            maxlength="6"
-            inputmode="numeric"
-            placeholder="Ej. 2500"
-            (keydown)="onNumericKeydown($event, true)"
-            (input)="onNumericInput($event, 'pretensionSalarial', 6)"
-          />
+          <select name="pretensionSalarial" [(ngModel)]="borrador.pretensionSalarial" required>
+            <option value="" disabled>Selecciona un rango</option>
+            @for (rango of salaryRanges; track rango) {
+              <option [value]="rango">{{ rango }}</option>
+            }
+          </select>
         </label>
 
         <label class="campo">

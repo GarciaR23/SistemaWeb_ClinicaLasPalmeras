@@ -32,11 +32,7 @@ export class Notifications {
   readonly forCurrentUser = computed<PortalNotification[]>(() => {
     const user = this.session.user();
     if (!user) return [];
-    return this._all().filter(
-      (n) =>
-        (n.email && n.email.toLowerCase() === user.email.toLowerCase()) ||
-        (n.role && n.role === user.role),
-    );
+    return this._all().filter((n) => this.matchesUser(n, user));
   });
 
   readonly unreadCount = computed(
@@ -78,12 +74,9 @@ export class Notifications {
   markAllRead(): void {
     const user = this.session.user();
     if (!environment.demoMode || !user) return;
-    const updated = this._all().map((n) => {
-      const matches =
-        (n.email && n.email.toLowerCase() === user.email.toLowerCase()) ||
-        (n.role && n.role === user.role);
-      return matches ? { ...n, leida: true } : n;
-    });
+    const updated = this._all().map((n) =>
+      this.matchesUser(n, user) ? { ...n, leida: true } : n,
+    );
     this.store.write('notifications', updated, false);
     this._all.set(updated);
   }
@@ -98,14 +91,23 @@ export class Notifications {
   clearForCurrentUser(): void {
     const user = this.session.user();
     if (!environment.demoMode || !user) return;
-    const updated = this._all().filter((n) => {
-      const matches =
-        (n.email && n.email.toLowerCase() === user.email.toLowerCase()) ||
-        (n.role && n.role === user.role);
-      return !matches;
-    });
+    const updated = this._all().filter((n) => !this.matchesUser(n, user));
     this.store.write('notifications', updated, false);
     this._all.set(updated);
+  }
+
+  private matchesUser(
+    n: PortalNotification,
+    user: { email: string; role: UserRole },
+  ): boolean {
+    const email = n.email?.trim().toLowerCase();
+    if (email) {
+      return email === user.email.trim().toLowerCase();
+    }
+    if (user.role === 'applicant') {
+      return false;
+    }
+    return Boolean(n.role && n.role === user.role);
   }
 
   async load(): Promise<PortalNotification[]> {
