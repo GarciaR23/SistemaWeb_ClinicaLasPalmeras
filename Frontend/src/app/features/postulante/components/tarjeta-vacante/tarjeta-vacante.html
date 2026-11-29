@@ -1,7 +1,7 @@
 <article class="vacante">
   <div class="vacante__media">
     <img
-      [src]="vacante().imagen || 'images/postulante/vacante-enfermeria.jpg'"
+      [src]="vacante().imagen || 'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=1200&q=85'"
       [alt]="vacante().titulo"
       class="vacante__imagen"
     />
@@ -22,7 +22,15 @@
     <p class="vacante__area">{{ vacante().area }}</p>
 
     <p class="vacante__meta">
-      <span><app-icono nombre="ubicacion" [tamano]="14" /> {{ vacante().sede }}</span>
+      <button
+        type="button"
+        class="vacante__ubicacion-btn"
+        title="Ver ubicación en Google Maps"
+        (mouseenter)="verUbicacion.emit(vacante())"
+        (click)="verUbicacion.emit(vacante())"
+      >
+        <app-icono nombre="ubicacion" [tamano]="14" /> {{ vacante().sede }}
+      </button>
       <span><app-icono nombre="calendario" [tamano]="14" /> {{ vacante().fechaPublicacion | date: 'dd/MM/yyyy' }}</span>
     </p>
 

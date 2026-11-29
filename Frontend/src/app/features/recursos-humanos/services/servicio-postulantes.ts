@@ -8,7 +8,12 @@ import {
 } from '../../../core/services/almacenamiento-local';
 
 import { environment } from '../../../../environments/environment';
-import { Candidate, Status } from '../models/postulante';
+import {
+  Candidate,
+  CandidateDocument,
+  RequestedDocument,
+  Status,
+} from '../models/postulante';
 import { DEMO_CANDIDATES } from '../models/postulantes-demostracion';
 import { Notifications } from '../../../core/services/notificaciones';
 
@@ -71,6 +76,14 @@ export class ApplicantsService {
       data.email,
       'Postulación registrada',
       `Tu postulación a ${data.role} está en revisión.`,
+      { role: 'applicant', route: '/postulante/informacion-personal' },
+    );
+
+    this.notifications.add(
+      'rrhh@clinicapalmeras.com',
+      'Nueva postulación recibida',
+      `${data.name} se postuló al puesto de ${data.role}.`,
+      { role: 'rrhh', route: `/recursos-humanos/postulantes/${id}` },
     );
 
     return id;
@@ -138,10 +151,198 @@ export class ApplicantsService {
       ),
     );
 
+    if (status === 'Preseleccionado') {
+      this.notifications.add(
+        candidate.email,
+        'Postulación en Preselección',
+        `Tu postulación a ${candidate.role} avanzó a Preselección.`,
+        { role: 'applicant', route: '/postulante/informacion-personal' },
+      );
+    } else if (status === 'Solicitud médica') {
+      this.notifications.add(
+        'salud@clinicapalmeras.com',
+        'Nueva solicitud de examen médico',
+        `RR. HH. solicitó evaluación ocupacional para ${candidate.name} (${candidate.role}).`,
+        { role: 'health', route: '/salud-ocupacional/solicitudes' },
+      );
+    } else if (status === 'Contratado') {
+      this.notifications.add(
+        candidate.email,
+        'Decisión final: Seleccionado',
+        `¡Felicitaciones! Fuiste seleccionado para ${candidate.role}. RR. HH. se comunicará contigo con las indicaciones de ingreso.`,
+        { role: 'applicant', route: '/postulante/informacion-personal' },
+      );
+    } else if (status === 'Rechazado') {
+      this.notifications.add(
+        candidate.email,
+        'Actualización de postulación',
+        `${candidate.role}: ${reason}`,
+        { role: 'applicant', route: '/postulante/informacion-personal' },
+      );
+    }
+  }
+
+  async requestDocuments(id: number, requirements: string[]): Promise<void> {
+    const candidate = this.candidates().find((item) => item.id === id);
+    if (!candidate) throw new Error('No se encontró el postulante.');
+
+    const cleanReqs = requirements.map((r) => r.trim()).filter(Boolean);
+    if (!cleanReqs.length) {
+      throw new Error('Selecciona al menos un requisito de la vacante.');
+    }
+
+    const existing = candidate.requestedDocuments ?? [];
+    const nextDocs: RequestedDocument[] = cleanReqs.map((req, index) => {
+      const found = existing.find((d) => d.requirement === req);
+      return (
+        found ?? {
+          id: `doc-${id}-${index + 1}-${Date.now()}`,
+          requirement: req,
+          status: 'Pendiente',
+        }
+      );
+    });
+
+    this.save(
+      this.candidates().map((item) =>
+        item.id === id ? { ...item, requestedDocuments: nextDocs } : item,
+      ),
+    );
+
     this.notifications.add(
       candidate.email,
-      'Estado de postulación actualizado',
-      `${candidate.role}: ${status}`,
+      'Documentos adicionales solicitados',
+      `RR. HH. solicitó documentos en formato PDF para ${candidate.role}.`,
+      { role: 'applicant', route: '/postulante/informacion-personal' },
     );
+  }
+
+  async attachRequestedDocument(
+    id: number,
+    docId: string,
+    file: CandidateDocument,
+  ): Promise<void> {
+    const candidate = this.candidates().find((item) => item.id === id);
+    if (!candidate) throw new Error('No se encontró el postulante.');
+
+    const docs = (candidate.requestedDocuments ?? []).map((doc) => {
+      if (doc.id !== docId) return doc;
+      const existingFiles = doc.files?.length ? doc.files : doc.file ? [doc.file] : [];
+      if (existingFiles.length >= 2) {
+        throw new Error('Solo se permiten hasta 2 archivos PDF por ítem.');
+      }
+      const nextFiles = [...existingFiles, file];
+      return {
+        ...doc,
+        file: nextFiles[0],
+        files: nextFiles,
+        status: 'Adjunto' as const,
+        rejectionReason: undefined,
+      };
+    });
+
+    this.save(
+      this.candidates().map((item) =>
+        item.id === id
+          ? { ...item, requestedDocuments: docs, documentsSubmitted: false }
+          : item,
+      ),
+    );
+  }
+
+  async submitRequestedDocuments(id: number): Promise<void> {
+    const candidate = this.candidates().find((item) => item.id === id);
+    if (!candidate) throw new Error('No se encontró el postulante.');
+
+    const hasAnyFile = (candidate.requestedDocuments ?? []).some(
+      (doc) => (doc.files?.length ?? 0) > 0 || Boolean(doc.file),
+    );
+    if (!hasAnyFile) {
+      throw new Error('Adjunta al menos un archivo PDF antes de enviar.');
+    }
+
+    this.save(
+      this.candidates().map((item) =>
+        item.id === id ? { ...item, documentsSubmitted: true } : item,
+      ),
+    );
+
+    this.notifications.add(
+      'rrhh@clinicapalmeras.com',
+      'Documentos adicionales enviados',
+      `${candidate.name} envió los documentos solicitados para ${candidate.role}.`,
+      { role: 'rrhh', route: `/recursos-humanos/postulantes/${id}` },
+    );
+  }
+
+  async removeRequestedDocumentFile(
+    id: number,
+    docId: string,
+    fileIndex: number,
+  ): Promise<void> {
+    const candidate = this.candidates().find((item) => item.id === id);
+    if (!candidate) throw new Error('No se encontró el postulante.');
+
+    const docs = (candidate.requestedDocuments ?? []).map((doc) => {
+      if (doc.id !== docId) return doc;
+      const existingFiles = doc.files?.length ? doc.files : doc.file ? [doc.file] : [];
+      const nextFiles = existingFiles.filter((_, idx) => idx !== fileIndex);
+      return {
+        ...doc,
+        file: nextFiles[0],
+        files: nextFiles,
+        status: (nextFiles.length ? 'Adjunto' : 'Pendiente') as RequestedDocument['status'],
+        rejectionReason: undefined,
+      };
+    });
+
+    this.save(
+      this.candidates().map((item) =>
+        item.id === id
+          ? { ...item, requestedDocuments: docs, documentsSubmitted: false }
+          : item,
+      ),
+    );
+  }
+
+  async reviewRequestedDocument(
+    id: number,
+    docId: string,
+    decision: 'Aceptado' | 'Rechazado',
+    rejectionReason?: string,
+  ): Promise<void> {
+    const candidate = this.candidates().find((item) => item.id === id);
+    if (!candidate) throw new Error('No se encontró el postulante.');
+
+    const reason = rejectionReason?.trim();
+    if (decision === 'Rechazado' && !reason) {
+      throw new Error('Ingresa el motivo del rechazo del documento.');
+    }
+
+    let docName = '';
+    const docs = (candidate.requestedDocuments ?? []).map((doc) => {
+      if (doc.id !== docId) return doc;
+      docName = doc.requirement;
+      return {
+        ...doc,
+        status: decision,
+        ...(decision === 'Rechazado' ? { rejectionReason: reason } : { rejectionReason: undefined }),
+      };
+    });
+
+    this.save(
+      this.candidates().map((item) =>
+        item.id === id ? { ...item, requestedDocuments: docs } : item,
+      ),
+    );
+
+    if (decision === 'Rechazado') {
+      this.notifications.add(
+        candidate.email,
+        'Documento observado',
+        `Tu documento "${docName}" para ${candidate.role} fue rechazado: ${reason}`,
+        { role: 'applicant', route: '/postulante/informacion-personal' },
+      );
+    }
   }
 }

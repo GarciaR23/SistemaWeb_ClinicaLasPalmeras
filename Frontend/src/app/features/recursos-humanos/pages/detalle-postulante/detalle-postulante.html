@@ -16,89 +16,657 @@
       Cargando perfil…
     </section>
   } @else if (candidate; as c) {
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">Perfil del candidato</span>
-        <h1>{{ c.name }}</h1>
+    <section class="card progress-card">
+      <div class="card-title">
+        <h2>Progreso del proceso</h2>
+        <p>Etapas de selección</p>
       </div>
 
-      <app-badge [status]="c.status" />
-    </header>
+      @if (rejectionPhaseUnknown) {
+        <p class="progress-note">
+          No se registró la etapa alcanzada antes del rechazo.
+        </p>
+      }
+
+      <div
+        class="timeline-scroll"
+        tabindex="0"
+        role="region"
+        aria-label="Progreso del proceso de selección"
+      >
+        <ol class="timeline">
+          @for (stage of stages; track stage) {
+            <li
+              class="timeline-step"
+              [class.done]="$index < reachedPhase"
+              [attr.aria-current]="
+                c.status !== 'Rechazado' &&
+                $index === reachedPhase - 1
+                  ? 'step'
+                  : null
+              "
+            >
+              <span class="step-circle" aria-hidden="true">
+                @if ($index < reachedPhase) {
+                  <app-icon name="check" [size]="20" />
+                } @else {
+                  {{ $index + 1 }}
+                }
+              </span>
+
+              <strong>{{ stage }}</strong>
+
+              <span class="sr-only">
+                {{
+                  rejectionPhaseUnknown
+                    ? 'Avance no registrado'
+                    : $index < reachedPhase
+                      ? 'Fase alcanzada'
+                      : 'Fase pendiente'
+                }}
+              </span>
+            </li>
+          }
+        </ol>
+      </div>
+    </section>
 
     <div class="detail-grid">
-      <section class="card candidate-summary">
-        <app-avatar-postulante [id]="c.id" [nombre]="c.name" [puesto]="c.role" [experiencia]="c.experience" [ubicacion]="c.location" size="large" />
+      <div class="detail-main">
+        <section class="card stage-detail-card">
+          <div class="card-title">
+            <h2>Etapa actual: {{ c.status }}</h2>
+            <p>Información y acciones disponibles en esta etapa</p>
+          </div>
 
-        <h2>{{ c.name }}</h2>
-        <p class="candidate-position">{{ c.role }}</p>
+          @switch (c.status) {
+            @case ('En revisión') {
+              <p class="stage-note">
+                El postulante registró su información básica y CV. Revisa su perfil para aceptar su pase a Preselección o rechazar la postulación.
+              </p>
 
-        <div class="summary-status">
-          <app-badge [status]="c.status" />
+              <div class="action-bar">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  [disabled]="busy"
+                  (click)="openModal('reject')"
+                >
+                  Rechazar
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="busy"
+                  (click)="openModal('preselect')"
+                >
+                  Aceptar y pasar a Preselección
+                </button>
+              </div>
+            }
+
+            @case ('Preseleccionado') {
+              <div class="stage-subsection">
+                <h3>Documentos adicionales de la vacante</h3>
+                @if (vacancyRequirements.length) {
+                  @if (!c.requestedDocuments?.length) {
+                    <p class="stage-note">
+                      Selecciona los requisitos de la vacante que deseas solicitar como documentos en PDF:
+                    </p>
+                  } @else {
+                    <p class="stage-note">
+                      Documentos solicitados al postulante:
+                    </p>
+                  }
+                  <div class="req-checklist">
+                    @for (req of vacancyRequirements; track req) {
+                      @let doc = requestedDocFor(req);
+                      @if (!c.requestedDocuments?.length || doc) {
+                        <div class="req-item-wrap">
+                          @if (!doc) {
+                            <label class="req-item" [class.selected]="selectedRequirements[req]">
+                              <input
+                                class="req-input"
+                                type="checkbox"
+                                [(ngModel)]="selectedRequirements[req]"
+                                [disabled]="busy"
+                              />
+                              <span class="req-checkbox" aria-hidden="true">
+                                @if (selectedRequirements[req]) {
+                                  <app-icon name="check" [size]="13" />
+                                }
+                              </span>
+                              <div class="req-main">
+                                <span class="req-label">{{ req }}</span>
+                              </div>
+                              @if (selectedRequirements[req]) {
+                                <span class="req-selected-tag">Seleccionado</span>
+                              }
+                            </label>
+                          } @else {
+                            @let files = docFiles(doc);
+                            <div class="req-item">
+                              <div class="req-main">
+                                <span class="req-label">{{ req }}</span>
+                                @if (files.length || doc.rejectionReason) {
+                                  <small class="req-meta">
+                                    @if (files.length) {
+                                      Archivo{{ files.length > 1 ? 's' : '' }}:
+                                      @for (f of files; track $index) {
+                                        {{ $index > 0 ? ', ' : '' }}{{ f.name }}
+                                      }
+                                    }
+                                    @if (doc.rejectionReason) {
+                                      {{ files.length ? ' · ' : '' }}Motivo: {{ doc.rejectionReason }}
+                                    }
+                                  </small>
+                                }
+                              </div>
+
+                              @if (!files.length) {
+                                <span class="doc-pending-tag">Pendiente de adjuntar</span>
+                              } @else {
+                                <div class="requested-doc-actions">
+                                  @for (f of files; track $index) {
+                                    <button
+                                      type="button"
+                                      class="btn btn-secondary btn-sm"
+                                      title="Visualizar {{ f.name }}"
+                                      (click)="openDocument(doc, f)"
+                                    >
+                                      <app-icon name="eye" [size]="15" />
+                                      {{ files.length > 1 ? 'Ver PDF ' + ($index + 1) : 'Ver PDF' }}
+                                    </button>
+                                  }
+                                  @if (doc.status === 'Adjunto') {
+                                    <button
+                                      type="button"
+                                      class="btn btn-primary btn-sm"
+                                      [disabled]="busy || !viewedDocs[doc.id]"
+                                      [title]="!viewedDocs[doc.id] ? 'Visualiza primero el PDF para validar' : 'Validar documento'"
+                                      (click)="acceptDocument(doc)"
+                                    >
+                                      <app-icon name="check" [size]="15" />
+                                      Aceptar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      class="btn btn-secondary btn-sm"
+                                      [disabled]="busy"
+                                      (click)="openRejectDocument(doc)"
+                                    >
+                                      Rechazar
+                                    </button>
+                                  } @else if (doc.status === 'Aceptado') {
+                                    <span class="doc-accepted-tag">Aceptado</span>
+                                  } @else if (doc.status === 'Rechazado') {
+                                    <span class="doc-rejected-tag">Rechazado</span>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
+                  </div>
+                  @if (!c.requestedDocuments?.length) {
+                    <div class="req-actions">
+                      <button
+                        type="button"
+                        class="btn btn-secondary"
+                        [disabled]="busy"
+                        (click)="requestSelectedDocuments()"
+                      >
+                        Solicitar documentos seleccionados
+                      </button>
+                    </div>
+                  }
+                } @else {
+                  <p class="stage-note">Esta vacante no tiene requisitos adicionales configurados.</p>
+                }
+              </div>
+
+              <div class="action-bar">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  [disabled]="busy"
+                  (click)="openModal('reject')"
+                >
+                  Rechazar
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="busy || !canContinueToInterview"
+                  [title]="!canContinueToInterview ? interviewBlockReason : ''"
+                  (click)="openModal('schedule')"
+                >
+                  Continuar a Entrevista
+                </button>
+              </div>
+            }
+
+            @case ('Entrevista') {
+              @if (interview; as i) {
+                <div class="interview-cards">
+                  <div class="interview-info-card">
+                    <span class="interview-info-card__icon">
+                      <app-icon name="calendar" [size]="18" />
+                    </span>
+                    <div class="interview-info-card__body">
+                      <span>Fecha y hora</span>
+                      <strong>{{ i.date }} · {{ i.time }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="interview-info-card">
+                    <span class="interview-info-card__icon">
+                      <app-icon [name]="i.modality === 'Virtual' ? 'video' : 'pin'" [size]="18" />
+                    </span>
+                    <div class="interview-info-card__body">
+                      <span>Modalidad</span>
+                      <strong>{{ i.modality || 'Presencial' }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="interview-info-card interview-info-card--wide">
+                    <span class="interview-info-card__icon">
+                      <app-icon [name]="i.modality === 'Virtual' ? 'link' : 'pin'" [size]="18" />
+                    </span>
+                    <div class="interview-info-card__body">
+                      <span>{{ i.modality === 'Virtual' ? 'Enlace de reunión' : 'Lugar de entrevista' }}</span>
+                      <strong>
+                        @if (i.modality === 'Virtual' && i.meetingLink) {
+                          <a [href]="i.meetingLink" target="_blank" rel="noopener noreferrer">{{ i.meetingLink }}</a>
+                        } @else {
+                          {{ i.place || 'Por definir' }}
+                        }
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              } @else {
+                <p class="stage-note">Aún no se ha registrado la programación de la entrevista.</p>
+              }
+
+              <div class="interview-eval-card">
+                <div class="interview-eval-card__head">
+                  <div class="interview-eval-card__title">
+                    <app-icon name="chart" [size]="18" />
+                    <div>
+                      <h3>Resultado de entrevista laboral</h3>
+                      <p>
+                        {{
+                          evaluation
+                            ? 'Evaluación registrada en esta etapa'
+                            : 'Registra el resultado, puntaje y observaciones de la entrevista'
+                        }}
+                      </p>
+                    </div>
+                  </div>
+                  @if (evaluation) {
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      [disabled]="busy"
+                      (click)="openModal('evaluate')"
+                    >
+                      Editar evaluación
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      [disabled]="busy"
+                      (click)="openModal('evaluate')"
+                    >
+                      Registrar evaluación
+                    </button>
+                  }
+                </div>
+
+                @if (evaluation; as ev) {
+                  <div class="eval-summary-grid">
+                    <div class="eval-summary-item">
+                      <span>Resultado</span>
+                      <strong>
+                        <span
+                          class="eval-status-pill"
+                          [class.eval-status-pill--ok]="ev.result === 'APROBADO'"
+                          [class.eval-status-pill--warn]="ev.result === 'EN_OBSERVACION'"
+                          [class.eval-status-pill--bad]="ev.result === 'DESAPROBADO'"
+                        >
+                          {{
+                            ev.result === 'APROBADO'
+                              ? 'Aprobado'
+                              : ev.result === 'EN_OBSERVACION'
+                                ? 'En observación'
+                                : 'Desaprobado'
+                          }}
+                        </span>
+                      </strong>
+                    </div>
+
+                    <div class="eval-summary-item">
+                      <span>Puntaje</span>
+                      <strong>{{ ev.score }} / 100</strong>
+                    </div>
+
+                    <div class="eval-summary-item eval-summary-item--wide">
+                      <span>Observaciones</span>
+                      <strong>{{ ev.notes || 'Sin observaciones registradas' }}</strong>
+                    </div>
+                  </div>
+                } @else {
+                  <p class="stage-note eval-empty-note">
+                    Aún no se ha registrado la evaluación de esta entrevista. Haz clic en <strong>Registrar evaluación</strong> para completarla.
+                  </p>
+                }
+
+                @if (mustRejectByScore) {
+                  <p class="score-reject-note" role="status">
+                    Puntaje menor a 50: según el criterio de evaluación, corresponde rechazar la postulación.
+                  </p>
+                }
+              </div>
+
+              <div class="action-bar interview-action-bar">
+                <button
+                  type="button"
+                  class="btn"
+                  [class.btn-primary]="mustRejectByScore"
+                  [class.btn-secondary]="!mustRejectByScore"
+                  [disabled]="busy || canRequestMedical"
+                  [title]="canRequestMedical ? 'El puntaje es aprobatorio (>= 50), corresponde solicitar examen médico' : ''"
+                  (click)="openModal('reject')"
+                >
+                  Rechazar
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="busy || !canRequestMedical"
+                  [title]="!evaluation ? 'Guarda primero la evaluación de entrevista' : !canRequestMedical ? 'Se requiere un puntaje de al menos 50 para solicitar examen médico' : ''"
+                  (click)="openModal('requestMedical')"
+                >
+                  Solicitar examen médico
+                </button>
+              </div>
+            }
+
+            @case ('Solicitud médica') {
+              <div class="waiting-stage" role="status">
+                <div class="waiting-icon-wrap" aria-hidden="true">
+                  <span class="waiting-pulse"></span>
+                  <span class="waiting-pulse waiting-pulse--delayed"></span>
+                  <span class="waiting-icon-circle">
+                    <app-icon name="clock" [size]="44" />
+                  </span>
+                </div>
+                <h3>En espera de Salud Ocupacional</h3>
+                <p>
+                  Solicitud enviada a Salud Ocupacional. Pendiente de programación y atención médica.
+                </p>
+                <span class="waiting-badge">
+                  <span class="waiting-dot"></span>
+                  En cola de atención
+                </span>
+              </div>
+            }
+
+            @case ('Examen médico') {
+              <div class="waiting-stage" role="status">
+                <div class="waiting-icon-wrap" aria-hidden="true">
+                  <span class="waiting-pulse"></span>
+                  <span class="waiting-pulse waiting-pulse--delayed"></span>
+                  <span class="waiting-icon-circle">
+                    <app-icon name="medical" [size]="44" />
+                  </span>
+                </div>
+                <h3>Evaluación médica en curso</h3>
+                <p>
+                  Examen médico programado por Salud Ocupacional. Pendiente de conclusión.
+                </p>
+                <span class="waiting-badge">
+                  <span class="waiting-dot"></span>
+                  Esperando resultados médicos
+                </span>
+              </div>
+            }
+
+            @case ('Evaluado') {
+              <div class="stage-subsection">
+                <h3>Resultados médicos registrados por Salud Ocupacional</h3>
+                <p class="stage-note">
+                  Visualiza y valida los 4 apartados médicos en PDF antes de pasar a la revisión final.
+                </p>
+
+                <div class="medical-sections-list">
+                  @for (sec of medicalSections; track sec.id) {
+                    <div class="req-item medical-section-row">
+                      <div class="req-main">
+                        <span class="req-label">{{ sec.titulo }}</span>
+                        @if (sec.comentario) {
+                          <small class="req-meta">{{ sec.comentario }}</small>
+                        }
+                        @if (sec.archivo) {
+                          <small class="req-meta">Archivo: {{ sec.archivo.name }}</small>
+                        }
+                        @if (sec.rrhhRejectionReason) {
+                          <small class="req-meta req-meta--error">Motivo de rechazo: {{ sec.rrhhRejectionReason }}</small>
+                        }
+                      </div>
+
+                      <div class="requested-doc-actions">
+                        @if (sec.archivo) {
+                          <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            title="Visualizar PDF"
+                            (click)="openMedicalSectionPdf(sec)"
+                          >
+                            <app-icon name="eye" [size]="15" />
+                            Ver PDF
+                          </button>
+                        } @else {
+                          <span class="doc-pending-tag">Sin PDF adjunto</span>
+                        }
+
+                        @if (sec.rrhhStatus === 'Aceptado') {
+                          <span class="doc-accepted-tag">Aceptado</span>
+                        } @else {
+                          @if (sec.rrhhStatus === 'Rechazado') {
+                            <span class="doc-rejected-tag">Rechazado</span>
+                          }
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            [disabled]="busy || (sec.archivo && !viewedMedicalDocs[sec.id])"
+                            [title]="sec.archivo && !viewedMedicalDocs[sec.id] ? 'Visualiza primero el PDF para aceptar' : 'Aceptar resultado'"
+                            (click)="acceptMedicalSection(sec)"
+                          >
+                            <app-icon name="check" [size]="15" />
+                            Aceptar
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-secondary btn-sm"
+                            [disabled]="busy"
+                            (click)="openRejectMedicalSection(sec)"
+                          >
+                            Rechazar
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              @if (fitness?.note) {
+                <p class="evaluation-notes">Observación administrativa: {{ fitness?.note }}</p>
+              }
+
+              <div class="action-bar interview-action-bar">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  [disabled]="busy"
+                  (click)="openModal('reject')"
+                >
+                  Rechazar
+                </button>
+
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="busy || !canFinalReview"
+                  [title]="!canFinalReview ? 'Acepta los 4 resultados médicos para habilitar la revisión final' : ''"
+                  (click)="openModal('hire')"
+                >
+                  Revisión final
+                </button>
+              </div>
+            }
+
+            @case ('Contratado') {
+              <div class="hired-stage" role="status">
+                <div class="hired-icon-wrap" aria-hidden="true">
+                  <span class="hired-pulse"></span>
+                  <span class="hired-pulse hired-pulse--delayed"></span>
+                  <span class="hired-icon-circle">
+                    <app-icon name="award" [size]="46" />
+                  </span>
+                </div>
+                <h3>¡Contratación confirmada!</h3>
+                <p>
+                  Postulante seleccionado y contratado correctamente.
+                </p>
+                <span class="hired-badge">
+                  <app-icon name="check" [size]="14" />
+                  Proceso finalizado con éxito
+                </span>
+              </div>
+            }
+
+            @case ('Rechazado') {
+              <div class="rejected-banner">
+                <p>La postulación fue finalizada / rechazada.</p>
+
+                @if (c.rejectionReason) {
+                  <small>Motivo: {{ c.rejectionReason }}</small>
+                }
+              </div>
+            }
+          }
+        </section>
+      </div>
+
+      <aside class="card candidate-summary">
+        <div class="summary-hero">
+          <app-avatar-postulante [id]="c.id" [nombre]="c.name" [puesto]="c.role" [experiencia]="c.experience" [ubicacion]="c.location" size="large" />
+
+          <h2>{{ c.name }}</h2>
+          <p class="candidate-position">{{ c.role }}</p>
+
+          <div class="summary-status">
+            <app-badge [status]="c.status" />
+          </div>
         </div>
 
-        <hr />
+        <div class="summary-body">
+          <div class="summary-group">
+            <h3 class="summary-section-title">Información de contacto</h3>
 
-        <dl>
-          <div>
-            <dt>DNI</dt>
-            <dd>{{ c.dni || 'Sin registrar' }}</dd>
+            <dl>
+              <div>
+                <dt>
+                  <app-icon name="file" [size]="15" />
+                  <span>DNI</span>
+                </dt>
+                <dd>{{ c.dni || 'Sin registrar' }}</dd>
+              </div>
+
+              <div>
+                <dt>
+                  <app-icon name="phone" [size]="15" />
+                  <span>Teléfono</span>
+                </dt>
+                <dd>{{ c.phone || 'Sin registrar' }}</dd>
+              </div>
+
+              <div>
+                <dt>
+                  <app-icon name="mail" [size]="15" />
+                  <span>Correo</span>
+                </dt>
+                <dd>{{ c.email }}</dd>
+              </div>
+            </dl>
           </div>
 
-          <div>
-            <dt>Teléfono</dt>
-            <dd>{{ c.phone || 'Sin registrar' }}</dd>
-          </div>
+          <div class="summary-group">
+            <h3 class="summary-section-title">Perfil profesional</h3>
 
-          <div>
-            <dt>Correo</dt>
-            <dd>{{ c.email }}</dd>
-          </div>
+            <div class="summary-metrics">
+              <div class="summary-metric">
+                <span class="summary-metric__label">
+                  <app-icon name="briefcase" [size]="14" />
+                  <span>Experiencia</span>
+                </span>
+                <strong>{{ c.experience || 'Sin registrar' }}</strong>
+              </div>
 
-          <div>
-            <dt>Ubicación</dt>
-            <dd>{{ c.location || 'Sin registrar' }}</dd>
-          </div>
-        </dl>
-      </section>
+              <div class="summary-metric">
+                <span class="summary-metric__label">
+                  <app-icon name="file" [size]="14" />
+                  <span>Estudios</span>
+                </span>
+                <strong>{{ c.studies || 'Sin registrar' }}</strong>
+              </div>
 
-      <div class="detail-main">
-        <section class="card">
-          <div class="card-title">
-            <h2>Información profesional</h2>
-            <p>Datos y documentos del postulante</p>
-          </div>
+              <div class="summary-metric">
+                <span class="summary-metric__label">
+                  <app-icon name="briefcase" [size]="14" />
+                  <span>Pretensión</span>
+                </span>
+                <strong>{{ c.salaryExpectation || 'Sin registrar' }}</strong>
+              </div>
 
-          <div class="info-grid">
-            <div>
-              <span>Puesto solicitado</span>
-              <strong>{{ c.role }}</strong>
-            </div>
+              <div class="summary-metric">
+                <span class="summary-metric__label">
+                  <app-icon name="clock" [size]="14" />
+                  <span>Disponibilidad</span>
+                </span>
+                <strong>{{ c.availability || 'Sin registrar' }}</strong>
+              </div>
 
-            <div>
-              <span>Experiencia</span>
-              <strong>
-                {{ c.experience || 'Sin registrar' }}
-              </strong>
-            </div>
+              <div class="summary-metric">
+                <span class="summary-metric__label">
+                  <app-icon name="pin" [size]="14" />
+                  <span>Ubicación</span>
+                </span>
+                <strong>{{ c.location || 'Sin registrar' }}</strong>
+              </div>
 
-            <div>
-              <span>Disponibilidad</span>
-              <strong>
-                {{ c.availability || 'Sin registrar' }}
-              </strong>
-            </div>
-
-            <div>
-              <span>Modalidad</span>
-              <strong>
-                {{ c.workMode || 'Sin registrar' }}
-              </strong>
+              <div class="summary-metric">
+                <span class="summary-metric__label">
+                  <app-icon name="calendar" [size]="14" />
+                  <span>Postulación</span>
+                </span>
+                <strong>{{ c.date || 'Sin registrar' }}</strong>
+              </div>
             </div>
           </div>
 
           <div class="document-row">
             <span class="document-icon">
-              <app-icon name="file" [size]="22" />
+              <app-icon name="file" [size]="20" />
             </span>
 
             <div class="document-information">
@@ -110,235 +678,35 @@
                 {{
                   c.cv
                     ? documentDescription(c.cv)
-                    : 'No hay un archivo disponible para descargar'
+                    : 'No hay un archivo disponible'
                 }}
               </small>
             </div>
 
             @if (c.cv; as document) {
-              <a
-                class="btn btn-secondary"
-                [href]="document.url"
-                [download]="document.name"
+              <button
+                type="button"
+                class="btn-icon-eye"
+                aria-label="Visualizar CV en PDF"
+                title="Visualizar CV"
+                (click)="openCvPreview(document)"
               >
-                Descargar
-              </a>
+                <app-icon name="eye" [size]="18" />
+              </button>
             } @else {
               <button
                 type="button"
-                class="btn btn-secondary"
+                class="btn-icon-eye"
+                aria-label="CV no disponible"
+                title="CV no adjuntado"
                 disabled
               >
-                Descargar
+                <app-icon name="eye" [size]="18" />
               </button>
             }
           </div>
-        </section>
-
-        <section class="card">
-          <div class="card-title">
-            <h2>Progreso del proceso</h2>
-            <p>Etapas de selección</p>
-          </div>
-
-          @if (rejectionPhaseUnknown) {
-            <p class="progress-note">
-              No se registró la etapa alcanzada antes del rechazo.
-            </p>
-          }
-
-          <div
-            class="timeline-scroll"
-            tabindex="0"
-            role="region"
-            aria-label="Progreso del proceso de selección"
-          >
-            <ol class="timeline">
-              @for (stage of stages; track stage) {
-                <li
-                  class="timeline-step"
-                  [class.done]="$index < reachedPhase"
-                  [attr.aria-current]="
-                    c.status !== 'Rechazado' &&
-                    $index === reachedPhase - 1
-                      ? 'step'
-                      : null
-                  "
-                >
-                  <span class="step-circle" aria-hidden="true">
-                    @if ($index < reachedPhase) {
-                      <app-icon name="check" [size]="16" />
-                    } @else {
-                      {{ $index + 1 }}
-                    }
-                  </span>
-
-                  <strong>{{ stage }}</strong>
-
-                  <span class="sr-only">
-                    {{
-                      rejectionPhaseUnknown
-                        ? 'Avance no registrado'
-                        : $index < reachedPhase
-                          ? 'Fase alcanzada'
-                          : 'Fase pendiente'
-                    }}
-                  </span>
-                </li>
-              }
-            </ol>
-          </div>
-        </section>
-
-        @if (evaluation || fitness) {
-          <section class="card">
-            <div class="card-title">
-              <h2>Evaluaciones registradas</h2>
-              <p>Resultados del proceso de selección</p>
-            </div>
-
-            <div class="review-list">
-              <div>
-                <span>Entrevista laboral</span>
-                <strong>
-                  {{
-                    evaluation
-                      ? evaluation.result +
-                        ' · ' +
-                        evaluation.score +
-                        '/100'
-                      : 'Sin evaluación registrada'
-                  }}
-                </strong>
-              </div>
-
-              <div>
-                <span>Aptitud ocupacional</span>
-                <strong>
-                  {{
-                    fitness?.conclusion ||
-                    'Sin resultado registrado'
-                  }}
-                </strong>
-              </div>
-            </div>
-
-            @if (evaluation?.notes) {
-              <p class="evaluation-notes">
-                {{ evaluation?.notes }}
-              </p>
-            }
-          </section>
-        }
-
-        <div class="action-bar">
-          @switch (c.status) {
-            @case ('En revisión') {
-              <button
-                type="button"
-                class="btn btn-secondary"
-                [disabled]="busy"
-                (click)="openModal('reject')"
-              >
-                Rechazar
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="busy"
-                (click)="openModal('preselect')"
-              >
-                Preseleccionar candidato
-              </button>
-            }
-
-            @case ('Preseleccionado') {
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="busy"
-                (click)="openModal('schedule')"
-              >
-                Programar entrevista
-              </button>
-            }
-
-            @case ('Entrevista') {
-              <button
-                type="button"
-                class="btn btn-secondary"
-                [disabled]="busy"
-                (click)="openModal('evaluate')"
-              >
-                Registrar resultado de entrevista
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="busy"
-                (click)="update('Solicitud médica')"
-              >
-                Solicitar evaluación ocupacional
-              </button>
-            }
-
-            @case ('Solicitud médica') {
-              <p class="pending-banner">
-                Solicitud enviada a Salud Ocupacional.
-              </p>
-            }
-
-            @case ('Examen médico') {
-              <button
-                type="button"
-                class="btn btn-pending"
-                disabled
-              >
-                Pendiente de resultado ocupacional
-              </button>
-            }
-
-            @case ('Evaluado') {
-              <button
-                type="button"
-                class="btn btn-secondary"
-                [disabled]="busy"
-                (click)="openModal('reject')"
-              >
-                Rechazar
-              </button>
-
-              <button
-                type="button"
-                class="btn btn-primary"
-                [disabled]="busy"
-                (click)="openModal('hire')"
-              >
-                Revisión final
-              </button>
-            }
-
-            @case ('Contratado') {
-              <p class="hired-banner">
-                <app-icon name="check" [size]="19" />
-                Candidato contratado correctamente
-              </p>
-            }
-
-            @case ('Rechazado') {
-              <div class="rejected-banner">
-                <p>La postulación fue rechazada.</p>
-
-                @if (c.rejectionReason) {
-                  <small>{{ c.rejectionReason }}</small>
-                }
-              </div>
-            }
-          }
         </div>
-      </div>
+      </aside>
     </div>
 
     @if (modal === 'schedule') {
@@ -390,18 +758,23 @@
 
     @if (modal === 'reject') {
       <app-modal
-        title="Rechazar candidato"
+        title="Confirmar rechazo de postulación"
         (close)="closeModal()"
       >
         <div class="modal-content">
+          <p class="warning-note">
+            Advertencia: esta acción finalizará la postulación de {{ c.name }} y se le enviará una notificación con el motivo registrado.
+          </p>
+
           <label class="field" for="motivo-rechazo">
-            Motivo
+            Motivo del rechazo *
 
             <textarea
               id="motivo-rechazo"
               [(ngModel)]="reason"
               required
               [disabled]="busy"
+              placeholder="Indica el motivo que se comunicará al postulante"
             ></textarea>
           </label>
 
@@ -432,31 +805,258 @@
       </app-modal>
     }
 
-    @if (modal === 'hire') {
+    @if (modal === 'rejectDoc' && selectedDoc) {
       <app-modal
-        title="Revisión final de RR. HH."
+        title="Rechazar documento"
         (close)="closeModal()"
       >
         <div class="modal-content">
-          <p>{{ c.name }} · {{ c.role }}</p>
+          <p>
+            Documento observado: <strong>{{ selectedDoc.requirement }}</strong>. Se notificará al postulante para que adjunte un archivo válido.
+          </p>
 
-          <div class="review-list">
-            <div>
-              <span>Entrevista</span>
-              <strong>
-                {{ evaluation?.result || 'Sin registrar' }}
-              </strong>
-            </div>
+          <label class="field" for="motivo-doc">
+            Motivo del rechazo *
+            <textarea
+              id="motivo-doc"
+              [(ngModel)]="docReason"
+              required
+              [disabled]="busy"
+              placeholder="Ej. El documento está ilegible o no corresponde al requisito"
+            ></textarea>
+          </label>
 
-            <div>
-              <span>Salud ocupacional</span>
-              <strong>
-                {{ fitness?.conclusion || 'Sin registrar' }}
-              </strong>
+          @if (error) {
+            <p class="form-error" role="alert">{{ error }}</p>
+          }
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy"
+              (click)="closeModal()"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-danger"
+              [disabled]="busy || !docReason.trim()"
+              (click)="confirmRejectDocument()"
+            >
+              Confirmar rechazo
+            </button>
+          </div>
+        </div>
+      </app-modal>
+    }
+
+    @if (modal === 'rejectMedicalDoc' && selectedMedicalSection) {
+      <app-modal
+        title="Rechazar resultado médico"
+        (close)="closeModal()"
+      >
+        <div class="modal-content">
+          <p>
+            Apartado observado: <strong>{{ selectedMedicalSection.titulo }}</strong>. Explica el motivo del rechazo para notificar a Salud Ocupacional.
+          </p>
+
+          <label class="field" for="motivo-doc-medico">
+            Motivo del rechazo *
+            <textarea
+              id="motivo-doc-medico"
+              [(ngModel)]="medicalDocReason"
+              required
+              [disabled]="busy"
+              placeholder="Ej. El archivo PDF está incompleto o requiere aclaración"
+            ></textarea>
+          </label>
+
+          @if (error) {
+            <p class="form-error" role="alert">{{ error }}</p>
+          }
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy"
+              (click)="closeModal()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger"
+              [disabled]="busy || !medicalDocReason.trim()"
+              (click)="confirmRejectMedicalSection()"
+            >
+              Confirmar rechazo
+            </button>
+          </div>
+        </div>
+      </app-modal>
+    }
+
+    @if (modal === 'requestMedical') {
+      <app-modal
+        title="Solicitar examen médico"
+        (close)="closeModal()"
+      >
+        <div class="modal-content">
+          <p>
+            Se enviará la solicitud de evaluación ocupacional para <strong>{{ c.name }}</strong> al área de Salud Ocupacional.
+          </p>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy"
+              (click)="closeModal()"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="busy"
+              (click)="update('Solicitud médica')"
+            >
+              Confirmar solicitud
+            </button>
+          </div>
+        </div>
+      </app-modal>
+    }
+
+    @if (modal === 'hire') {
+      <app-modal
+        title="Revisión final de RR. HH."
+        [wide]="true"
+        (close)="closeModal()"
+      >
+        <div class="modal-content final-review-modal">
+          <div class="final-review-hero">
+            <app-avatar-postulante
+              [id]="c.id"
+              [nombre]="c.name"
+              [puesto]="c.role"
+              [experiencia]="c.experience"
+              [ubicacion]="c.location"
+              size="medium"
+            />
+            <div class="final-review-hero__info">
+              <strong>{{ c.name }}</strong>
+              <span>{{ c.role }}</span>
+              <small>{{ c.email }} · {{ c.phone || 'Sin teléfono' }} · DNI {{ c.dni || 'Sin registrar' }}</small>
             </div>
+            <span class="final-ready-tag">
+              <app-icon name="check" [size]="14" />
+              Proceso completo
+            </span>
           </div>
 
-          <p>Confirma la decisión final del proceso.</p>
+          <div class="final-review-grid">
+            <section class="final-stage-card">
+              <header class="final-stage-card__head">
+                <span class="final-stage-icon"><app-icon name="user" [size]="16" /></span>
+                <h3>1. Perfil del postulante</h3>
+              </header>
+              <dl class="final-stage-dl">
+                <div><dt>Experiencia</dt><dd>{{ c.experience || 'Sin registrar' }}</dd></div>
+                <div><dt>Estudios</dt><dd>{{ c.studies || 'Sin registrar' }}</dd></div>
+                <div><dt>Pretensión</dt><dd>{{ c.salaryExpectation || 'Sin registrar' }}</dd></div>
+                <div><dt>Disponibilidad</dt><dd>{{ c.availability || 'Sin registrar' }}</dd></div>
+              </dl>
+            </section>
+
+            <section class="final-stage-card">
+              <header class="final-stage-card__head">
+                <span class="final-stage-icon"><app-icon name="file" [size]="16" /></span>
+                <h3>2. Preselección</h3>
+              </header>
+              @if (c.requestedDocuments?.length) {
+                <ul class="final-check-list">
+                  @for (doc of c.requestedDocuments!; track doc.id) {
+                    <li>
+                      <app-icon name="check" [size]="13" />
+                      <span>{{ doc.requirement }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="final-stage-empty">CV verificado en etapa de preselección.</p>
+              }
+            </section>
+
+            <section class="final-stage-card">
+              <header class="final-stage-card__head">
+                <span class="final-stage-icon"><app-icon name="chart" [size]="16" /></span>
+                <h3>3. Entrevista laboral</h3>
+              </header>
+              <dl class="final-stage-dl">
+                <div>
+                  <dt>Resultado</dt>
+                  <dd>
+                    {{
+                      evaluation?.result === 'APROBADO'
+                        ? 'Aprobado'
+                        : evaluation?.result === 'EN_OBSERVACION'
+                          ? 'En observación'
+                          : evaluation?.result || 'Sin registrar'
+                    }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Puntaje</dt>
+                  <dd>{{ evaluation ? evaluation.score + ' / 100' : 'Sin registrar' }}</dd>
+                </div>
+                @if (interview; as i) {
+                  <div>
+                    <dt>Modalidad</dt>
+                    <dd>{{ i.modality || 'Presencial' }} · {{ i.date }}</dd>
+                  </div>
+                }
+                @if (evaluation?.notes) {
+                  <div>
+                    <dt>Notas</dt>
+                    <dd>{{ evaluation!.notes }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+
+            <section class="final-stage-card">
+              <header class="final-stage-card__head">
+                <span class="final-stage-icon"><app-icon name="medical" [size]="16" /></span>
+                <h3>4. Salud ocupacional</h3>
+              </header>
+              <dl class="final-stage-dl">
+                <div>
+                  <dt>Aptitud</dt>
+                  <dd>{{ fitness?.conclusion || 'Sin conclusión' }}</dd>
+                </div>
+                <div>
+                  <dt>Apartados</dt>
+                  <dd>{{ medicalSections.length }} / 4 validados</dd>
+                </div>
+                @if (fitness?.note) {
+                  <div>
+                    <dt>Observación</dt>
+                    <dd>{{ fitness?.note }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          </div>
+
+          <p class="final-confirm-note">
+            Al confirmar la contratación, <strong>{{ c.name }}</strong> finalizará el proceso como <strong>Contratado</strong> y recibirá la notificación correspondiente.
+          </p>
 
           @if (error) {
             <p class="form-error" role="alert">{{ error }}</p>
@@ -478,7 +1078,8 @@
               [disabled]="busy"
               (click)="update('Contratado')"
             >
-              Confirmar contratación
+              <app-icon name="check" [size]="16" />
+              {{ busy ? 'Guardando…' : 'Confirmar contratación' }}
             </button>
           </div>
         </div>
@@ -487,7 +1088,7 @@
 
     @if (modal === 'evaluate') {
       <app-modal
-        title="Resultado de entrevista laboral"
+        [title]="evaluation ? 'Editar resultado de entrevista' : 'Resultado de entrevista laboral'"
         (close)="closeModal()"
       >
         <form
@@ -495,37 +1096,73 @@
           class="modal-content"
           (ngSubmit)="form.valid && evaluate()"
         >
-          <label class="field" for="resultado-entrevista">
-            Resultado
+          <div class="field">
+            <span>Puntaje de entrevista (0 - 100)</span>
+            <div class="score-control">
+              <input
+                class="score-slider"
+                type="range"
+                min="0"
+                max="100"
+                [ngModel]="score ?? 0"
+                name="scoreSlider"
+                (ngModelChange)="onScoreChange($event)"
+                [disabled]="busy"
+              />
+              <div class="score-input-wrap">
+                <input
+                  id="puntaje-entrevista"
+                  name="score"
+                  type="number"
+                  [ngModel]="score"
+                  (ngModelChange)="onScoreChange($event)"
+                  required
+                  min="0"
+                  max="100"
+                  [disabled]="busy"
+                />
+                <span>/ 100</span>
+              </div>
+            </div>
+          </div>
 
-            <select
-              id="resultado-entrevista"
-              name="result"
-              [(ngModel)]="result"
-              [disabled]="busy"
-            >
-              <option value="APROBADO">Aprobado</option>
-              <option value="EN_OBSERVACION">
+          <div class="field">
+            <span>Resultado de evaluación</span>
+            <div class="decision-pills" role="radiogroup" aria-label="Resultado de evaluación">
+              <button
+                type="button"
+                class="decision-pill decision-pill--ok"
+                [class.active]="result === 'APROBADO'"
+                [disabled]="busy"
+                (click)="setEvaluationResult('APROBADO')"
+              >
+                <app-icon name="check" [size]="15" />
+                Aprobado
+              </button>
+
+              <button
+                type="button"
+                class="decision-pill decision-pill--warn"
+                [class.active]="result === 'EN_OBSERVACION'"
+                [disabled]="busy"
+                (click)="setEvaluationResult('EN_OBSERVACION')"
+              >
+                <app-icon name="clock" [size]="15" />
                 En observación
-              </option>
-              <option value="DESAPROBADO">Desaprobado</option>
-            </select>
-          </label>
+              </button>
 
-          <label class="field" for="puntaje-entrevista">
-            Puntaje (0-100)
-
-            <input
-              id="puntaje-entrevista"
-              name="score"
-              type="number"
-              [(ngModel)]="score"
-              required
-              min="0"
-              max="100"
-              [disabled]="busy"
-            />
-          </label>
+              <button
+                type="button"
+                class="decision-pill decision-pill--bad"
+                [class.active]="result === 'DESAPROBADO'"
+                [disabled]="busy"
+                (click)="setEvaluationResult('DESAPROBADO')"
+              >
+                <app-icon name="close" [size]="15" />
+                Desaprobado
+              </button>
+            </div>
+          </div>
 
           <label class="field" for="notas-entrevista">
             Observaciones
@@ -534,6 +1171,7 @@
               id="notas-entrevista"
               name="notes"
               [(ngModel)]="notes"
+              placeholder="Indica comentarios clave sobre el desempeño del postulante"
               [disabled]="busy"
             ></textarea>
           </label>
@@ -542,14 +1180,57 @@
             <p class="form-error" role="alert">{{ error }}</p>
           }
 
-          <button
-            type="submit"
-            class="btn btn-primary"
-            [disabled]="busy || form.invalid"
-          >
-            {{ busy ? 'Guardando…' : 'Guardar evaluación' }}
-          </button>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [disabled]="busy"
+              (click)="closeModal()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="busy || form.invalid"
+            >
+              {{ busy ? 'Guardando…' : evaluation ? 'Actualizar evaluación' : 'Guardar evaluación' }}
+            </button>
+          </div>
         </form>
+      </app-modal>
+    }
+
+    @if (modal === 'previewPdf' && previewPdfUrl) {
+      <app-modal
+        [title]="previewPdfTitle"
+        [wide]="true"
+        (close)="closeModal()"
+      >
+        <div class="pdf-modal-content">
+          <iframe
+            class="pdf-preview-frame"
+            [src]="previewPdfUrl"
+            [title]="previewPdfTitle"
+          ></iframe>
+
+          <div class="modal-actions">
+            <a
+              class="btn btn-secondary"
+              [href]="previewPdfRawUrl"
+              [download]="previewPdfTitle"
+            >
+              Descargar PDF
+            </a>
+            <button
+              type="button"
+              class="btn btn-primary"
+              (click)="closeModal()"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
       </app-modal>
     }
   } @else {

@@ -11,24 +11,45 @@
         Consulta las citas y organiza las entrevistas del proceso.
       </p>
     </div>
-
-    <div class="date-tabs" role="group" aria-label="Filtrar entrevistas por fecha">
-      <button type="button" [class.active]="filter === 'all' && !date" [attr.aria-pressed]="filter === 'all' && !date"
-        (click)="changeFilter('all')">
-        Todas
-      </button>
-
-      <button type="button" [class.active]="filter === 'today'" [attr.aria-pressed]="filter === 'today'"
-        (click)="changeFilter('today')">
-        Hoy
-      </button>
-
-      <button type="button" [class.active]="filter === 'tomorrow'" [attr.aria-pressed]="filter === 'tomorrow'"
-        (click)="changeFilter('tomorrow')">
-        Mañana
-      </button>
-    </div>
   </header>
+
+  <div class="barra-busqueda">
+    <label class="buscador" for="interview-search">
+      <app-icon name="search" [size]="18" />
+      <input
+        id="interview-search"
+        type="search"
+        [(ngModel)]="query"
+        (ngModelChange)="page = 1"
+        placeholder="Buscar por nombre, vacante, lugar o enlace…"
+        autocomplete="off"
+      />
+    </label>
+
+    <button
+      type="button"
+      class="btn-filtros"
+      [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
+      [attr.aria-expanded]="filtrosAbiertos"
+      (click)="filtrosAbiertos = true"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="7" y1="12" x2="17" y2="12" />
+        <line x1="10" y1="18" x2="14" y2="18" />
+      </svg>
+      <span>Filtros</span>
+      @if (filtrosActivosCount > 0) {
+        <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
+      }
+    </button>
+
+    @if (hayFiltros) {
+      <button type="button" class="btn btn-secondary btn-limpiar" (click)="clearFilters()">
+        Limpiar filtros
+      </button>
+    }
+  </div>
 
   @if (error) {
   <div class="feedback error" role="alert">
@@ -38,7 +59,8 @@
   }
 
   <div class="agenda-layout">
-    <aside class="card calendar-card" aria-label="Calendario de entrevistas">
+    <div class="agenda-sidebar">
+      <aside class="card calendar-card" aria-label="Calendario de entrevistas">
       <div class="calendar-heading">
         <button type="button" class="icon-button" aria-label="Mes anterior" (click)="changeMonth(-1)">
           <app-icon name="back" [size]="19" />
@@ -83,25 +105,19 @@
       }
     </aside>
 
+      @if (isRrhh) {
+      <div class="agenda-note">
+        <app-icon name="calendar" [size]="36" />
+
+        <p>
+          Para programar una nueva entrevista, abre el perfil de un
+          postulante preseleccionado.
+        </p>
+      </div>
+      }
+    </div>
+
     <div class="agenda-content">
-      <section class="card search-card">
-        <label class="search-field" for="interview-search">
-          <span>Buscar entrevista</span>
-
-          <div class="search-control">
-            <app-icon name="search" [size]="20" />
-
-            <input id="interview-search" type="search" [(ngModel)]="query" placeholder="Nombre, puesto o lugar…"
-              autocomplete="off" />
-          </div>
-        </label>
-
-        <button type="button" class="btn btn-secondary clear-button" [disabled]="!query && !date"
-          (click)="clearFilters()">
-          Limpiar filtros
-        </button>
-      </section>
-
       <section class="card table-card" [attr.aria-busy]="loading">
         <header class="agenda-heading">
           <div>
@@ -124,7 +140,7 @@
                 <th scope="col">Postulante</th>
                 <th scope="col">Fecha</th>
                 <th scope="col">Hora</th>
-                <th scope="col">Lugar o enlace</th>
+                <th scope="col">Modalidad</th>
                 <th scope="col" class="actions-column">
                   Acciones
                 </th>
@@ -139,8 +155,8 @@
                 </td>
               </tr>
               } @else {
-              @for (appointment of rows; track appointment.id) {
-              <tr>
+              @for (appointment of pagedRows; track appointment.id) {
+              <tr class="interview-row">
                 <td>
                   <div class="candidate-cell">
                     <app-avatar-postulante [id]="appointment.applicationId" [nombre]="name(appointment.applicationId)" [puesto]="role(appointment.applicationId)" [experiencia]="candidate(appointment.applicationId)?.experience ?? ''" [ubicacion]="candidate(appointment.applicationId)?.location ?? ''" size="small" />
@@ -157,21 +173,23 @@
                   </div>
                 </td>
 
-                <td class="date-cell">
+                <td class="date-cell center-cell">
                   {{ formatDate(appointment.date) }}
                 </td>
 
-                <td>
+                <td class="center-cell">
                   <span class="time-chip">
                     {{ appointment.time }}
                   </span>
                 </td>
 
-                <td class="place-cell">
-                  {{ appointment.place || 'Por confirmar' }}
+                <td class="center-cell">
+                  <span class="modality-pill" [class.modality-pill--virtual]="appointment.modality === 'Virtual'">
+                    {{ appointment.modality || 'Presencial' }}
+                  </span>
                 </td>
 
-                <td>
+                <td class="center-cell">
                   @if (isRrhh) {
                   <div class="row-actions">
                     <a class="btn btn-profile" [routerLink]="[
@@ -189,16 +207,6 @@
                               name(appointment.applicationId)
                             " (click)="openSchedule(appointment.applicationId)">
                       Reprogramar
-                    </button>
-
-                    <button type="button" class="reminder-button" [class.reminded]="wasReminded(appointment)"
-                      [disabled]="wasReminded(appointment)" [attr.aria-label]="
-    (wasReminded(appointment)
-      ? 'Recordatorio registrado para '
-      : 'Registrar recordatorio para ') +
-    name(appointment.applicationId)
-  " (click)="remind(appointment)">
-                      <app-icon [name]="wasReminded(appointment) ? 'check' : 'bell'" [size]="19" />
                     </button>
                   </div>
                   } @else {
@@ -231,21 +239,155 @@
             </tbody>
           </table>
         </div>
+
+        @if (!loading && totalPages > 1) {
+          <nav class="carousel-pager" aria-label="Paginación de entrevistas">
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPage === 1"
+              (click)="prevPage()"
+            >
+              <app-icon name="back" [size]="16" />
+              Anterior
+            </button>
+
+            <div class="carousel-dots">
+              @for (p of pageNumbers; track p) {
+                <button
+                  type="button"
+                  class="carousel-dot"
+                  [class.is-active]="p === currentPage"
+                  [attr.aria-current]="p === currentPage ? 'page' : null"
+                  (click)="goToPage(p)"
+                >
+                  {{ p }}
+                </button>
+              }
+            </div>
+
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPage === totalPages"
+              (click)="nextPage()"
+            >
+              Siguiente
+              <app-icon name="arrow" [size]="16" />
+            </button>
+          </nav>
+        }
       </section>
-
-      @if (isRrhh) {
-      <div class="agenda-note">
-        <app-icon name="calendar" [size]="20" />
-
-        <p>
-          Para programar una nueva entrevista, abre el perfil de un
-          postulante preseleccionado.
-        </p>
-      </div>
-      }
     </div>
   </div>
 </div>
+
+@if (filtrosAbiertos) {
+  <div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
+    <aside
+      class="offcanvas-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtros de entrevistas"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="offcanvas-header">
+        <div>
+          <span class="offcanvas-eyebrow">Refinar agenda</span>
+          <h2>Filtros de entrevistas</h2>
+        </div>
+
+        <button
+          type="button"
+          class="offcanvas-close"
+          aria-label="Cerrar filtros"
+          (click)="filtrosAbiertos = false"
+        >
+          <app-icon name="close" [size]="18" />
+        </button>
+      </header>
+
+      <div class="offcanvas-body">
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-fecha-rapida">Fecha</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-fecha-rapida"
+              class="offcanvas-select"
+              [ngModel]="filter"
+              (ngModelChange)="changeFilter($event); page = 1"
+            >
+              <option value="all">Todas las fechas</option>
+              <option value="today">Hoy</option>
+              <option value="tomorrow">Mañana</option>
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-modalidad">Modalidad</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-modalidad"
+              class="offcanvas-select"
+              [(ngModel)]="modalityFilter"
+              (ngModelChange)="page = 1"
+            >
+              <option value="Todas">Todas las modalidades</option>
+              <option value="Presencial">Presencial</option>
+              <option value="Virtual">Virtual</option>
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-estado-entrevista">Estado de entrevista</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-estado-entrevista"
+              class="offcanvas-select"
+              [(ngModel)]="statusFilter"
+              (ngModelChange)="page = 1"
+            >
+              <option value="Todos">Todos los estados</option>
+              <option value="Programada">Programada</option>
+              <option value="Reprogramada">Reprogramada</option>
+              <option value="Realizada">Realizada</option>
+              <option value="Pendiente de resultado">Pendiente de resultado</option>
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <footer class="offcanvas-footer">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="!hayFiltros"
+          (click)="clearFilters()"
+        >
+          Limpiar filtros
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="filtrosAbiertos = false"
+        >
+          Aplicar filtros
+        </button>
+      </footer>
+    </aside>
+  </div>
+}
 
 @if (selected) {
 <app-schedule-form [id]="selected" [name]="name(selected)" (close)="selected = 0" (saved)="onRescheduled()" />

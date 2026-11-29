@@ -3,7 +3,7 @@
   <span class="avatar-tooltip" role="tooltip">
     <strong>{{ nombre }}</strong>
     @if (puesto) { <span>{{ puesto }}</span> }
-    @if (experiencia) { <small>{{ experiencia }} de experiencia</small> }
+    @if (experiencia) { <small>{{ experiencia.toLowerCase().includes('experiencia') ? experiencia : experiencia + ' de experiencia' }}</small> }
     @if (ubicacion) { <small>{{ ubicacion }}</small> }
   </span>
 </span>

@@ -71,6 +71,8 @@ export class ServicioAutenticacion {
           ...cuenta,
           name: perfil?.name || cuenta.name,
           phone: perfil?.phone ?? cuenta.phone,
+          dni: perfil?.dni ?? cuenta.dni,
+          photoUrl: perfil?.photoUrl ?? cuenta.photoUrl,
         };
       },
     );
@@ -83,6 +85,7 @@ export class ServicioAutenticacion {
   crearCuentaTrabajador(
     name: string,
     role: UserRole,
+    extra?: { email?: string; phone?: string; dni?: string; photoUrl?: string },
   ): { account: Account; temporaryPassword: string } {
     const nombre = name.trim().replace(/\s+/g, ' ');
 
@@ -120,11 +123,17 @@ export class ServicioAutenticacion {
         ? `${partes[0]}.${partes[partes.length - 1]}`
         : partes[0];
 
-    let correo = `${base}@clinicapalmeras.com`;
+    let correo = extra?.email?.trim().toLowerCase() || `${base}@clinicapalmeras.com`;
     let contador = 2;
 
-    while (cuentas.some((cuenta) => cuenta.email === correo)) {
-      correo = `${base}${contador++}@clinicapalmeras.com`;
+    if (extra?.email?.trim()) {
+      if (cuentas.some((cuenta) => cuenta.email === correo)) {
+        throw new Error('Ya existe una cuenta registrada con ese correo.');
+      }
+    } else {
+      while (cuentas.some((cuenta) => cuenta.email === correo)) {
+        correo = `${base}${contador++}@clinicapalmeras.com`;
+      }
     }
 
     const temporaryPassword = this.generarClaveTemporal();
@@ -137,6 +146,9 @@ export class ServicioAutenticacion {
       role,
       active: true,
       lastAccess: '—',
+      phone: extra?.phone?.trim() || undefined,
+      dni: extra?.dni?.trim() || undefined,
+      photoUrl: extra?.photoUrl?.trim() || undefined,
     };
 
     this.storage.write(this.claveTrabajadores, [

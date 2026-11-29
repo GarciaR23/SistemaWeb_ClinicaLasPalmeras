@@ -2,6 +2,12 @@
 @include e.pagina-base;
 @include e.botones;
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 .encabezado {
   display: flex;
   align-items: center;
@@ -278,5 +284,420 @@
       width: 100%;
       justify-content: center;
     }
+  }
+}
+
+.entrevistas-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.entrevistas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.calendar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #d8e2eb;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 16px;
+}
+
+.calendar-weekdays,
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.calendar-weekdays span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  padding: 4px 0;
+}
+
+.calendar-day {
+  position: relative;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+
+  &.outside {
+    color: #94a3b8;
+  }
+
+  &.today {
+    font-weight: 700;
+    border: 1px solid #15467e;
+  }
+
+  &.selected {
+    background: #15467e;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  &.has-items::after {
+    content: '';
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #0ea5e9;
+  }
+
+  &.selected.has-items::after {
+    background: #fff;
+  }
+}
+
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0ea5e9;
+}
+
+.dato-chip__icono--btn {
+  border: 0;
+  cursor: pointer;
+  background: #eaf3fb;
+  color: #15467e;
+  transition: background-color 160ms ease, transform 160ms ease;
+
+  &:hover {
+    background: #d5e8f8;
+    transform: scale(1.06);
+  }
+}
+
+.enlace-reunion {
+  color: #15467e;
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.entrevista__pie-compacto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #edf2f7;
+}
+
+.entrevista__rec-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.mapa-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mapa-modal__dir {
+  margin: 0;
+  font-size: 14px;
+  color: #475569;
+}
+
+.mapa-modal__frame {
+  width: 100%;
+  height: 300px;
+  border: 0;
+  border-radius: 12px;
+}
+
+.mapa-modal__acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .entrevistas-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.entrevista-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  width: 100%;
+  padding: 24px 28px;
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(12, 35, 64, 0.08);
+    border-color: #cbd5e1;
+  }
+}
+
+.entrevista__calendario-badge {
+  margin: 0;
+  justify-self: start;
+  box-shadow: 0 6px 16px rgba(12, 35, 64, 0.12);
+}
+
+.entrevista__contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.entrevista__encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.entrevista__titulos {
+  min-width: 0;
+  text-align: left;
+
+  h2 {
+    margin: 2px 0 0;
+  }
+}
+
+.entrevista__datos-fila {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f4f7fb;
+
+  .dato-chip {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px;
+    border-radius: 10px;
+    background: transparent;
+  }
+
+  .dato-chip__icono {
+    box-shadow: 0 3px 8px rgba(12, 35, 64, 0.08);
+  }
+}
+
+.dato-chip__texto {
+  min-width: 0;
+  flex: 1;
+
+  small,
+  strong {
+    display: block;
+  }
+
+  strong {
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+.entrevista__pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.btn-calendario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid #0c2340;
+  background: #0c2340;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+
+  &:hover {
+    background: #15467e;
+    border-color: #15467e;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(12, 35, 64, 0.2);
+  }
+}
+
+.dato-chip__icono--mapa {
+  cursor: pointer;
+  background: #eaf3fb;
+  color: #15467e;
+  transition: background-color 160ms ease, transform 160ms ease;
+
+  &:hover {
+    background: #d5e8f8;
+    transform: scale(1.08);
+  }
+}
+
+@media (max-width: 980px) {
+  .entrevista-card {
+    grid-template-columns: 1fr;
+  }
+
+  .entrevista__datos-fila {
+    grid-template-columns: 1fr;
+  }
+}
+
+.entrevistas-sidebar {
+  position: sticky;
+  top: 82px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ayuda-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 22px;
+  text-align: left;
+}
+
+.ayuda-card__fila {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.ayuda-card__texto {
+  flex: 1;
+  min-width: 0;
+
+  h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0c2340;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #475569;
+  }
+}
+
+.ayuda-card__icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #eaf3fb;
+  color: #15467e;
+}
+
+.ayuda-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid #0c2340;
+  background: #0c2340;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+
+  &:hover {
+    background: #15467e;
+    border-color: #15467e;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px rgba(12, 35, 64, 0.2);
+  }
+}
+
+@media (max-width: 900px) {
+  .entrevistas-sidebar {
+    position: static;
   }
 }

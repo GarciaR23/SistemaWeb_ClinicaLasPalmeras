@@ -1,4 +1,5 @@
-import { Component, Input } from '@angular/core';
+import { Component, inject, Input } from '@angular/core';
+import { ApplicantsService } from '../../../features/recursos-humanos/services/servicio-postulantes';
 
 const FOTOS = [
   'https://images.unsplash.com/photo-1758691462651-611d730c5272?auto=format&fit=crop&w=160&h=160&q=78&crop=faces',
@@ -16,14 +17,24 @@ const FOTOS = [
   host: { '[class.avatar-postulante--small]': 'size === "small"', '[class.avatar-postulante--large]': 'size === "large"' },
 })
 export class AvatarPostulante {
+  private readonly applicants = inject(ApplicantsService, { optional: true });
+
   @Input() id = 0;
   @Input() nombre = '';
   @Input() puesto = '';
   @Input() experiencia = '';
   @Input() ubicacion = '';
+  @Input() fotoUrl?: string;
   @Input() size: 'small' | 'medium' | 'large' = 'medium';
 
-  get foto(): string { return FOTOS[Math.abs(this.id) % FOTOS.length]; }
+  get foto(): string {
+    if (this.fotoUrl?.trim()) return this.fotoUrl.trim();
+    const candidatePhoto = this.applicants
+      ?.candidates()
+      .find((c) => c.id === this.id)?.photoUrl;
+    if (candidatePhoto?.trim()) return candidatePhoto.trim();
+    return FOTOS[Math.abs(this.id) % FOTOS.length];
+  }
 
   fallback(event: Event): void {
     const image = event.currentTarget as HTMLImageElement;

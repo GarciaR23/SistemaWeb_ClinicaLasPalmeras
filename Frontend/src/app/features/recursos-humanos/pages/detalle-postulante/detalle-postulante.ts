@@ -1,10 +1,12 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 import { ApplicantsService } from '../../services/servicio-postulantes';
 import { InterviewsService } from '../../services/servicio-entrevistas';
 import { HealthService } from '../../services/servicio-resultados-medicos';
+import { VacanciesService } from '../../services/servicio-vacantes';
 
 import { ScheduleForm } from '../../components/programar-entrevista/programar-entrevista';
 import { Badge } from '../../../../shared/components/badge/badge';
@@ -12,9 +14,13 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { Icon } from '../../../../shared/components/icono/icono';
 import { AvatarPostulante } from '../../../../shared/components/avatar-postulante/avatar-postulante';
 import { Feedback } from '../../../../core/services/feedback';
+import { LocalStore } from '../../../../core/services/almacenamiento-local';
+import { Notifications } from '../../../../core/services/notificaciones';
+import { ApartadoResultado } from '../../../salud-ocupacional/models/resultado-aptitud';
 
 import {
   CandidateDocument,
+  RequestedDocument,
   Status,
 } from '../../models/postulante';
 
@@ -22,9 +28,13 @@ type DetailModal =
   | ''
   | 'preselect'
   | 'reject'
+  | 'rejectDoc'
+  | 'rejectMedicalDoc'
+  | 'requestMedical'
   | 'hire'
   | 'evaluate'
-  | 'schedule';
+  | 'schedule'
+  | 'previewPdf';
 
 @Component({
   selector: 'app-candidate-page',
@@ -45,7 +55,11 @@ export class CandidatePage implements OnInit {
   readonly service = inject(ApplicantsService);
   readonly interviews = inject(InterviewsService);
   readonly health = inject(HealthService);
+  readonly vacancies = inject(VacanciesService);
   private readonly feedback = inject(Feedback);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly store = inject(LocalStore);
+  private readonly notifications = inject(Notifications);
 
   private readonly route = inject(ActivatedRoute);
   readonly id = Number(this.route.snapshot.paramMap.get('id'));
@@ -78,13 +92,77 @@ export class CandidatePage implements OnInit {
   error = '';
   notice = '';
   reason = '';
+  docReason = '';
+  selectedDoc: RequestedDocument | null = null;
+  selectedRequirements: Record<string, boolean> = {};
+  viewedDocs: Record<string, boolean> = {};
+  medicalSections: ApartadoResultado[] = [];
+  viewedMedicalDocs: Record<string, boolean> = {};
+  selectedMedicalSection: ApartadoResultado | null = null;
+  medicalDocReason = '';
   result = 'APROBADO';
   score: number | null = 80;
   notes = '';
+  previewPdfTitle = '';
+  previewPdfRawUrl = '';
+  previewPdfUrl: SafeResourceUrl | null = null;
 
   get candidate() {
     return this.service.candidates().find(
       (item) => item.id === this.id,
+    );
+  }
+
+  get vacancy() {
+    const c = this.candidate;
+    if (!c) return undefined;
+    return (
+      this.vacancies.vacancies().find((v) => v.id === c.vacancyId) ??
+      this.vacancies.vacancies().find((v) => v.title.toLowerCase() === c.role.toLowerCase())
+    );
+  }
+
+  readonly standardAdditionalDocuments: readonly string[] = [
+    'Título profesional o grado académico',
+    'Constancia de colegiatura vigente',
+    'Constancias o certificados de experiencia laboral',
+    'Constancia o resolución de SERUMS',
+    'Declaración de antecedentes penales y policiales',
+  ];
+
+  get vacancyRequirements(): string[] {
+    return [...this.standardAdditionalDocuments];
+  }
+
+  requestedDocFor(req: string): RequestedDocument | undefined {
+    return this.candidate?.requestedDocuments?.find((d) => d.requirement === req);
+  }
+
+  docFiles(doc: RequestedDocument): CandidateDocument[] {
+    if (doc.files?.length) return doc.files;
+    return doc.file ? [doc.file] : [];
+  }
+
+  get canContinueToInterview(): boolean {
+    const docs = this.candidate?.requestedDocuments ?? [];
+    if (!docs.length) return false;
+    return docs.every((d) => d.status === 'Aceptado');
+  }
+
+  get interviewBlockReason(): string {
+    const docs = this.candidate?.requestedDocuments ?? [];
+    if (!docs.length) {
+      return 'Solicita al menos un documento adicional antes de continuar a Entrevista';
+    }
+    if (docs.some((d) => d.status === 'Pendiente' || d.status === 'Rechazado')) {
+      return 'Espera a que el postulante adjunte todos los documentos solicitados';
+    }
+    return 'Visualiza y acepta cada documento adjuntado antes de continuar a Entrevista';
+  }
+
+  get interview() {
+    return this.interviews.appointments().find(
+      (item) => item.applicationId === this.id,
     );
   }
 
@@ -152,7 +230,18 @@ export class CandidatePage implements OnInit {
         this.service.load(),
         this.interviews.load(),
         this.health.load(),
+        this.vacancies.load(),
       ]);
+      for (const req of this.vacancyRequirements) {
+        const already = this.candidate?.requestedDocuments?.some((d) => d.requirement === req);
+        this.selectedRequirements[req] = already ?? false;
+      }
+      if (this.evaluation) {
+        this.result = this.evaluation.result;
+        this.score = this.evaluation.score;
+        this.notes = this.evaluation.notes ?? '';
+      }
+      this.loadMedicalSections();
     } catch {
       this.error =
         'No se pudo cargar toda la información del perfil.';
@@ -182,9 +271,21 @@ export class CandidatePage implements OnInit {
     this.modal = modal;
   }
 
+  openCvPreview(document: CandidateDocument): void {
+    if (!document.url || this.busy) return;
+    this.error = '';
+    this.previewPdfTitle = document.name || 'Currículum Vitae';
+    this.previewPdfRawUrl = document.url;
+    this.previewPdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(document.url);
+    this.modal = 'previewPdf';
+  }
+
   closeModal(): void {
     if (!this.busy) {
       this.modal = '';
+      this.previewPdfTitle = '';
+      this.previewPdfRawUrl = '';
+      this.previewPdfUrl = null;
     }
   }
 
@@ -221,6 +322,38 @@ export class CandidatePage implements OnInit {
     } finally {
       this.busy = false;
     }
+  }
+
+  setEvaluationResult(next: string): void {
+    if (this.busy) return;
+    this.result = next;
+  }
+
+  onScoreChange(value: number | null): void {
+    this.score = value;
+    if (value === null || !Number.isFinite(value)) return;
+    if (value < 50) {
+      this.result = 'DESAPROBADO';
+    } else if (value < 70) {
+      this.result = 'EN_OBSERVACION';
+    } else {
+      this.result = 'APROBADO';
+    }
+  }
+
+  get canRequestMedical(): boolean {
+    return Boolean(
+      this.evaluation &&
+        this.evaluation.score >= 50 &&
+        this.evaluation.result !== 'DESAPROBADO',
+    );
+  }
+
+  get mustRejectByScore(): boolean {
+    return Boolean(
+      this.evaluation &&
+        (this.evaluation.score < 50 || this.evaluation.result === 'DESAPROBADO'),
+    );
   }
 
   async evaluate(): Promise<void> {
@@ -265,5 +398,176 @@ export class CandidatePage implements OnInit {
   entrevistaProgramada(): void {
     this.modal = '';
     this.feedback.show('success', 'Entrevista programada', `La cita de ${this.candidate?.name ?? 'el postulante'} se agregó a la agenda.`);
+  }
+
+  async requestSelectedDocuments(): Promise<void> {
+    if (this.busy) return;
+    const reqs = Object.entries(this.selectedRequirements)
+      .filter(([, checked]) => checked)
+      .map(([req]) => req);
+
+    if (!reqs.length) {
+      this.error = 'Selecciona al menos un requisito de la vacante para solicitar.';
+      return;
+    }
+
+    this.busy = true;
+    this.error = '';
+    try {
+      await this.service.requestDocuments(this.id, reqs);
+      this.feedback.show('success', 'Documentos solicitados', 'Se notificó al postulante los documentos requeridos.');
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : 'No se pudieron solicitar los documentos.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  openDocument(doc: RequestedDocument, selectedFile?: CandidateDocument): void {
+    const file = selectedFile ?? this.docFiles(doc)[0];
+    if (!file?.url || this.busy) return;
+    this.viewedDocs[doc.id] = true;
+    this.error = '';
+    this.previewPdfTitle = `${doc.requirement} · ${file.name}`;
+    this.previewPdfRawUrl = file.url;
+    this.previewPdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(file.url);
+    this.modal = 'previewPdf';
+  }
+
+  async acceptDocument(doc: RequestedDocument): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      await this.service.reviewRequestedDocument(this.id, doc.id, 'Aceptado');
+      this.feedback.show('success', 'Documento aceptado', `"${doc.requirement}" fue validado.`);
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : 'No se pudo validar el documento.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  openRejectDocument(doc: RequestedDocument): void {
+    this.selectedDoc = doc;
+    this.docReason = '';
+    this.error = '';
+    this.modal = 'rejectDoc';
+  }
+
+  private loadMedicalSections(): void {
+    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
+      'medical-clinical-sections',
+      {},
+    );
+    this.medicalSections = mapa[String(this.id)] ?? [
+      { id: 'apartado-1', titulo: 'Apartado 1', comentario: '' },
+      { id: 'apartado-2', titulo: 'Apartado 2', comentario: '' },
+      { id: 'apartado-3', titulo: 'Apartado 3', comentario: '' },
+      { id: 'apartado-4', titulo: 'Apartado 4', comentario: '' },
+    ];
+  }
+
+  private saveMedicalSections(): void {
+    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
+      'medical-clinical-sections',
+      {},
+    );
+    mapa[String(this.id)] = this.medicalSections;
+    this.store.write('medical-clinical-sections', mapa, false);
+  }
+
+  get canFinalReview(): boolean {
+    return (
+      this.medicalSections.length === 4 &&
+      this.medicalSections.every((s) => s.rrhhStatus === 'Aceptado')
+    );
+  }
+
+  openMedicalSectionPdf(sec: ApartadoResultado): void {
+    if (!sec.archivo?.url || this.busy) return;
+    this.viewedMedicalDocs[sec.id] = true;
+    this.error = '';
+    this.previewPdfTitle = `${sec.titulo} · ${sec.archivo.name}`;
+    this.previewPdfRawUrl = sec.archivo.url;
+    this.previewPdfUrl = this.sanitizer.bypassSecurityTrustResourceUrl(sec.archivo.url);
+    this.modal = 'previewPdf';
+  }
+
+  acceptMedicalSection(sec: ApartadoResultado): void {
+    if (this.busy) return;
+    this.medicalSections = this.medicalSections.map((item) =>
+      item.id === sec.id
+        ? { ...item, rrhhStatus: 'Aceptado', rrhhRejectionReason: undefined }
+        : item,
+    );
+    this.saveMedicalSections();
+    this.feedback.show(
+      'success',
+      'Resultado médico aceptado',
+      `"${sec.titulo}" fue validado correctamente.`,
+    );
+  }
+
+  openRejectMedicalSection(sec: ApartadoResultado): void {
+    this.selectedMedicalSection = sec;
+    this.medicalDocReason = '';
+    this.error = '';
+    this.modal = 'rejectMedicalDoc';
+  }
+
+  confirmRejectMedicalSection(): void {
+    if (this.busy || !this.selectedMedicalSection) return;
+    if (!this.medicalDocReason.trim()) {
+      this.error = 'Ingresa el motivo del rechazo del resultado médico.';
+      return;
+    }
+
+    const reason = this.medicalDocReason.trim();
+    const target = this.selectedMedicalSection;
+    this.medicalSections = this.medicalSections.map((item) =>
+      item.id === target.id
+        ? { ...item, rrhhStatus: 'Rechazado', rrhhRejectionReason: reason }
+        : item,
+    );
+    this.saveMedicalSections();
+
+    this.notifications.add(
+      'salud@clinicapalmeras.com',
+      'Resultado médico observado por RR. HH.',
+      `${target.titulo} de ${this.candidate?.name ?? 'el postulante'} fue rechazado: ${reason}`,
+      { role: 'health', route: '/salud-ocupacional/agenda' },
+    );
+
+    this.modal = '';
+    this.selectedMedicalSection = null;
+    this.feedback.show(
+      'rejection',
+      'Resultado rechazado',
+      `Se registró el motivo de rechazo para "${target.titulo}".`,
+    );
+  }
+
+  async confirmRejectDocument(): Promise<void> {
+    if (this.busy || !this.selectedDoc) return;
+    if (!this.docReason.trim()) {
+      this.error = 'Ingresa el motivo del rechazo del documento.';
+      return;
+    }
+    this.busy = true;
+    try {
+      await this.service.reviewRequestedDocument(
+        this.id,
+        this.selectedDoc.id,
+        'Rechazado',
+        this.docReason.trim(),
+      );
+      this.modal = '';
+      this.selectedDoc = null;
+      this.feedback.show('rejection', 'Documento rechazado', 'Se notificó al postulante para que adjunte un nuevo archivo.');
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : 'No se pudo rechazar el documento.';
+    } finally {
+      this.busy = false;
+    }
   }
 }

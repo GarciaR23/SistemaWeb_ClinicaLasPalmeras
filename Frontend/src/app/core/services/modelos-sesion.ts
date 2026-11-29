@@ -10,6 +10,7 @@ export interface Account {
   location?: string;
   dni?: string;
   experience?: string;
+  photoUrl?: string;
 }
 export interface SessionUser {
     role: UserRole;

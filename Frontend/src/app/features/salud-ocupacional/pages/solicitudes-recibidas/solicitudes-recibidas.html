@@ -10,21 +10,6 @@
     <p class="feedback error" role="alert">{{ error }}</p>
   }
 
-  @if (notice) {
-    <div class="feedback success" role="status">
-      <app-icon name="check" [size]="19" />
-      <span>{{ notice }}</span>
-    </div>
-  }
-
-  <section class="tarjeta notice-card" aria-label="Aviso de privacidad">
-    <app-icon name="medical" [size]="24" />
-    <p>
-      Solo se muestran los datos necesarios para gestionar la evaluación.
-      La información clínica permanece restringida.
-    </p>
-  </section>
-
   @if (servicio.esDemostracion()) {
     <p class="aviso-demo" role="note">
       <app-icon name="help" [size]="18" />
@@ -39,149 +24,435 @@
   @if (loading) {
     <p class="tarjeta empty" role="status">Cargando solicitudes…</p>
   } @else {
-    <section class="contadores" aria-label="Solicitudes por estado">
-      @for (contador of contadores; track contador.clave) {
-        <button
-          type="button"
-          class="tarjeta contador"
-          [attr.data-tono]="contador.tono"
-          [class.contador--activo]="estadoFiltro === contador.clave"
-          [attr.aria-pressed]="estadoFiltro === contador.clave"
-          [style.--i]="$index"
-          (click)="filtrarPor(contador.clave)"
-        >
-          <span class="contador__valor">{{ contador.total }}</span>
-          <span class="contador__etiqueta">{{ contador.etiqueta }}</span>
-        </button>
-      }
-    </section>
-
-    <section class="tarjeta filtros" aria-label="Buscar solicitudes">
-      <label class="field" for="buscar-solicitud">
-        Buscar
-        <span class="search-control">
-          <app-icon name="search" [size]="19" />
-          <input
-            id="buscar-solicitud"
-            type="search"
-            [(ngModel)]="busqueda"
-            placeholder="Nombre, puesto o DNI…"
-            autocomplete="off"
-          />
-        </span>
+    <div class="barra-busqueda" role="search" aria-label="Buscar solicitudes">
+      <label class="buscador" for="buscar-solicitud">
+        <app-icon name="search" [size]="18" />
+        <input
+          id="buscar-solicitud"
+          type="search"
+          [(ngModel)]="busqueda"
+          (ngModelChange)="resetPages()"
+          placeholder="Buscar por nombre, puesto, DNI o evaluación…"
+          autocomplete="off"
+        />
       </label>
 
-      <p class="result-count" role="status">
-        <strong>{{ filtradas.length }}</strong>
-        {{ filtradas.length === 1 ? 'solicitud' : 'solicitudes' }}
-      </p>
-    </section>
+      <button
+        type="button"
+        class="btn-filtros"
+        [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
+        [attr.aria-expanded]="filtrosAbiertos"
+        (click)="filtrosAbiertos = true"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="7" y1="12" x2="17" y2="12" />
+          <line x1="10" y1="18" x2="14" y2="18" />
+        </svg>
+        <span>Filtros</span>
+        @if (filtrosActivosCount > 0) {
+          <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
+        }
+      </button>
 
-    <section class="solicitudes" aria-label="Solicitudes de evaluación ocupacional">
-      @for (solicitud of filtradas; track solicitud.id) {
-        <article
-          class="tarjeta solicitud"
-          [attr.data-tono]="tono(solicitud.estado)"
-          [style.--i]="$index"
-        >
-          <span class="avatar" aria-hidden="true">
-            {{ iniciales(solicitud.nombre) }}
-          </span>
+      @if (hayFiltros) {
+        <button type="button" class="btn btn-limpiar" (click)="limpiarFiltros()">
+          Limpiar filtros
+        </button>
+      }
+    </div>
 
-          <div class="solicitud__persona">
-            <strong>{{ solicitud.nombre }}</strong>
-            <small>DNI {{ solicitud.dni }} · {{ solicitud.puesto }}</small>
-
-            @if (solicitud.demostracion) {
-              <span class="etiqueta etiqueta--demo" data-tono="violeta">
-                Demostración
-              </span>
-            }
+    <div class="solicitudes-stack">
+      <section class="tarjeta tabla-card tabla-card--pendientes" aria-labelledby="titulo-por-programar">
+        <header class="tabla-card__header">
+          <div class="tabla-card__title-group">
+            <span class="tabla-card__icon" aria-hidden="true">
+              <app-icon name="clock" [size]="18" />
+            </span>
+            <div>
+              <h2 id="titulo-por-programar">Nuevas solicitudes</h2>
+              <p>Pendientes por programar examen médico</p>
+            </div>
           </div>
+          <span class="tabla-card__count">{{ pendientesFiltradas.length }} registro(s)</span>
+        </header>
 
-          <dl class="solicitud__datos">
-            <div>
-              <dt>Evaluación</dt>
-              <dd>{{ solicitud.tipo }}</dd>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Nuevas solicitudes por programar">
+          <table class="solicitudes-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Postulante</th>
+                <th scope="col">Puesto</th>
+                <th scope="col">Evaluación</th>
+                <th scope="col">Fecha de solicitud</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (solicitud of pagedPendientes; track solicitud.id) {
+                <tr [style.--row-i]="$index">
+                  <td>
+                    <div class="persona-celda">
+                      <app-avatar-postulante
+                        [id]="solicitud.id"
+                        [nombre]="solicitud.nombre"
+                        [puesto]="solicitud.puesto"
+                        size="small"
+                      />
+                      <div class="persona-celda__texto">
+                        <strong>{{ solicitud.nombre }}</strong>
+                        <small>DNI {{ solicitud.dni }}</small>
+                        @if (solicitud.demostracion) {
+                          <span class="etiqueta etiqueta--demo" data-tono="violeta">
+                            Demostración
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td class="celda-centro">{{ solicitud.puesto }}</td>
+                  <td class="celda-centro">
+                    <span class="tipo-pill">{{ solicitud.tipo }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="fecha-pill">{{ solicitud.fecha }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <div class="tabla-acciones">
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        [disabled]="solicitud.demostracion"
+                        [attr.title]="
+                          solicitud.demostracion
+                            ? 'Es un ejemplo de demostración: no se puede programar'
+                            : null
+                        "
+                        [attr.aria-label]="'Programar evaluación de ' + solicitud.nombre"
+                        (click)="abrir(solicitud)"
+                      >
+                        Programar
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        [attr.aria-label]="'Ver detalle de ' + solicitud.nombre"
+                        (click)="verDetalle(solicitud)"
+                      >
+                        Ver detalle
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="tabla-vacia">
+                    {{ hayFiltros ? 'No hay nuevas solicitudes con esos filtros.' : 'No hay nuevas solicitudes por programar.' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalPagesPendientes > 1) {
+          <nav class="carousel-pager" aria-label="Paginación de nuevas solicitudes">
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPagePendientes <= 1"
+              (click)="prevPendientes()"
+            >
+              ‹ Anterior
+            </button>
+
+            <div class="carousel-dots" role="group" aria-label="Páginas de nuevas solicitudes">
+              @for (p of pageNumbersPendientes; track p) {
+                <button
+                  type="button"
+                  class="carousel-dot"
+                  [class.is-active]="p === currentPagePendientes"
+                  [attr.aria-current]="p === currentPagePendientes ? 'page' : null"
+                  (click)="goToPendientes(p)"
+                >
+                  {{ p }}
+                </button>
+              }
             </div>
-
-            <div>
-              <dt>Solicitada</dt>
-              <dd>{{ solicitud.fecha }}</dd>
-            </div>
-          </dl>
-
-          <span class="etiqueta" [attr.data-tono]="tono(solicitud.estado)">
-            {{ solicitud.estado }}
-          </span>
-
-          <div class="solicitud__acciones">
-            @if (solicitud.estado === 'Pendiente') {
-              <button
-                type="button"
-                class="btn btn-primary btn-sm"
-                [disabled]="solicitud.demostracion"
-                [attr.title]="
-                  solicitud.demostracion
-                    ? 'Es un ejemplo de demostración: no se puede programar'
-                    : null
-                "
-                [attr.aria-label]="'Programar evaluación de ' + solicitud.nombre"
-                (click)="abrir(solicitud)"
-              >
-                Programar
-              </button>
-            }
 
             <button
               type="button"
-              class="btn btn-sm"
-              [attr.aria-label]="'Ver detalle de ' + solicitud.nombre"
-              (click)="verDetalle(solicitud)"
+              class="carousel-btn"
+              [disabled]="currentPagePendientes >= totalPagesPendientes"
+              (click)="nextPendientes()"
             >
-              Ver detalle
+              Siguiente ›
             </button>
+          </nav>
+        }
+      </section>
+
+      <section class="tarjeta tabla-card tabla-card--programadas" aria-labelledby="titulo-programadas">
+        <header class="tabla-card__header">
+          <div class="tabla-card__title-group">
+            <span class="tabla-card__icon tabla-card__icon--teal" aria-hidden="true">
+              <app-icon name="calendar" [size]="18" />
+            </span>
+            <div>
+              <h2 id="titulo-programadas">Solicitudes programadas</h2>
+              <p>Exámenes ya agendados o realizados</p>
+            </div>
           </div>
-        </article>
-      } @empty {
-        <div class="tarjeta vacio">
-          <img
-            src="images/salud-ocupacional/sin-solicitudes.svg"
-            alt=""
-            width="160"
-            height="113"
-          />
+          <span class="tabla-card__count tabla-card__count--teal">{{ programadasFiltradas.length }} registro(s)</span>
+        </header>
 
-          <p class="vacio__titulo">
-            {{ hayFiltros ? 'No hay solicitudes con esos filtros' : 'Aún no hay solicitudes' }}
-          </p>
-
-          <p class="vacio__descripcion">
-            {{
-              hayFiltros
-                ? 'Prueba con otro estado o con otra búsqueda.'
-                : 'Cuando RR. HH. envíe una solicitud de evaluación aparecerá aquí.'
-            }}
-          </p>
-
-          @if (hayFiltros) {
-            <button type="button" class="btn btn-sm" (click)="limpiarFiltros()">
-              Limpiar filtros
-            </button>
-          }
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Solicitudes programadas">
+          <table class="solicitudes-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Postulante</th>
+                <th scope="col">Puesto</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Hora</th>
+                <th scope="col">Lugar / Sede</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (solicitud of pagedProgramadas; track solicitud.id) {
+                @let prog = datosProgramacion(solicitud);
+                <tr [style.--row-i]="$index">
+                  <td>
+                    <div class="persona-celda">
+                      <app-avatar-postulante
+                        [id]="solicitud.id"
+                        [nombre]="solicitud.nombre"
+                        [puesto]="solicitud.puesto"
+                        size="small"
+                      />
+                      <div class="persona-celda__texto">
+                        <strong>{{ solicitud.nombre }}</strong>
+                        <small>DNI {{ solicitud.dni }}</small>
+                        @if (solicitud.demostracion) {
+                          <span class="etiqueta etiqueta--demo" data-tono="violeta">
+                            Demostración
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td class="celda-centro">
+                    <div class="puesto-celda">
+                      <strong>{{ solicitud.puesto }}</strong>
+                      <small>{{ solicitud.tipo }}</small>
+                    </div>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="fecha-pill">{{ prog.fecha }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="hora-pill">{{ prog.hora }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="sede-pill">{{ prog.sede }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="etiqueta" [attr.data-tono]="tono(solicitud.estado)">
+                      {{ solicitud.estado }}
+                    </span>
+                  </td>
+                  <td class="celda-centro">
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [attr.aria-label]="'Ver detalle de ' + solicitud.nombre"
+                      (click)="verDetalle(solicitud)"
+                    >
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7" class="tabla-vacia">
+                    {{ hayFiltros ? 'No hay solicitudes programadas con esos filtros.' : 'Aún no hay solicitudes programadas.' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
-      }
-    </section>
+
+        @if (totalPagesProgramadas > 1) {
+          <nav class="carousel-pager" aria-label="Paginación de solicitudes programadas">
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPageProgramadas <= 1"
+              (click)="prevProgramadas()"
+            >
+              ‹ Anterior
+            </button>
+
+            <div class="carousel-dots" role="group" aria-label="Páginas de solicitudes programadas">
+              @for (p of pageNumbersProgramadas; track p) {
+                <button
+                  type="button"
+                  class="carousel-dot"
+                  [class.is-active]="p === currentPageProgramadas"
+                  [attr.aria-current]="p === currentPageProgramadas ? 'page' : null"
+                  (click)="goToProgramadas(p)"
+                >
+                  {{ p }}
+                </button>
+              }
+            </div>
+
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPageProgramadas >= totalPagesProgramadas"
+              (click)="nextProgramadas()"
+            >
+              Siguiente ›
+            </button>
+          </nav>
+        }
+      </section>
+    </div>
   }
 </div>
 
-@if (detalle) {
-  <app-modal title="Detalle de la solicitud" (close)="cerrarDetalle()">
-    <div class="detalle">
-      <div class="candidate-summary">
-        <span class="avatar" aria-hidden="true">{{ iniciales(detalle.nombre) }}</span>
-
+@if (filtrosAbiertos) {
+  <div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
+    <aside
+      class="offcanvas-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtros de solicitudes"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="offcanvas-header">
         <div>
+          <span class="offcanvas-eyebrow">Refinar búsqueda</span>
+          <h2>Filtros de solicitudes</h2>
+        </div>
+
+        <button
+          type="button"
+          class="offcanvas-close"
+          aria-label="Cerrar filtros"
+          (click)="filtrosAbiertos = false"
+        >
+          <app-icon name="close" [size]="18" />
+        </button>
+      </header>
+
+      <div class="offcanvas-body">
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-sol-estado">Estado</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-sol-estado"
+              class="offcanvas-select"
+              [(ngModel)]="estadoFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todas">Todos los estados</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Programada">Programada</option>
+              <option value="Realizada">Realizada</option>
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-sol-tipo">Tipo de evaluación</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-sol-tipo"
+              class="offcanvas-select"
+              [(ngModel)]="tipoFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todos">Todos los tipos</option>
+              @for (tipo of tipos; track tipo) {
+                <option [value]="tipo">{{ tipo }}</option>
+              }
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-sol-puesto">Puesto</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-sol-puesto"
+              class="offcanvas-select"
+              [(ngModel)]="puestoFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todos">Todos los puestos</option>
+              @for (puesto of puestos; track puesto) {
+                <option [value]="puesto">{{ puesto }}</option>
+              }
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-sol-sede">Sede programada</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-sol-sede"
+              class="offcanvas-select"
+              [(ngModel)]="sedeFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todas">Todas las sedes</option>
+              @for (sede of sedesFiltro; track sede) {
+                <option [value]="sede">{{ sede }}</option>
+              }
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <footer class="offcanvas-footer">
+        <button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button>
+        <button type="button" class="btn btn-primary" (click)="filtrosAbiertos = false">
+          Ver {{ filtradas.length }} {{ filtradas.length === 1 ? 'solicitud' : 'solicitudes' }}
+        </button>
+      </footer>
+    </aside>
+  </div>
+}
+
+@if (detalle) {
+  @let progDetalle = datosProgramacion(detalle);
+  <app-modal title="Detalle de la solicitud" [wide]="true" (close)="cerrarDetalle()">
+    <div class="detalle">
+      <div class="candidate-summary detalle__hero">
+        <app-avatar-postulante
+          [id]="detalle.id"
+          [nombre]="detalle.nombre"
+          [puesto]="detalle.puesto"
+        />
+
+        <div class="detalle__persona">
           <strong>{{ detalle.nombre }}</strong>
           <small>{{ detalle.puesto }}</small>
         </div>
@@ -192,36 +463,45 @@
       </div>
 
       <dl class="detalle__datos">
-        <div>
+        <div class="detalle__item">
           <dt>DNI</dt>
           <dd>{{ detalle.dni }}</dd>
         </div>
 
-        <div>
+        <div class="detalle__item">
           <dt>Evaluación solicitada</dt>
           <dd>{{ detalle.tipo }}</dd>
         </div>
 
-        <div>
+        <div class="detalle__item">
           <dt>Fecha de solicitud</dt>
           <dd>{{ detalle.fecha }}</dd>
         </div>
 
-        <div>
+        <div class="detalle__item">
           <dt>Programación</dt>
-          <dd>{{ detalle.programacion ?? 'Aún sin programar' }}</dd>
+          @if (detalle.programacion) {
+            <dd class="detalle__prog-pills">
+              <span class="fecha-pill">{{ progDetalle.fecha }}</span>
+              <span class="hora-pill">{{ progDetalle.hora }}</span>
+              <span class="sede-pill">{{ progDetalle.sede }}</span>
+            </dd>
+          } @else {
+            <dd class="detalle__vacio">Aún sin programar</dd>
+          }
         </div>
+
+        @if (detalle.recomendaciones) {
+          <div class="detalle__item detalle__item--full">
+            <dt>Recomendaciones para el postulante</dt>
+            <dd>{{ detalle.recomendaciones }}</dd>
+          </div>
+        }
       </dl>
 
       @if (detalle.demostracion) {
-        <p class="modal-note">
-          Este registro es un ejemplo de demostración y no corresponde a una
-          persona real.
-        </p>
-      } @else {
-        <p class="modal-note">
-          Solo se muestran datos administrativos. La información clínica
-          permanece restringida.
+        <p class="detalle__demo-note">
+          Registro de demostración para validación visual; no corresponde a una persona real.
         </p>
       }
 
@@ -239,74 +519,115 @@
 }
 
 @if (seleccion) {
-  <app-modal title="Programar evaluación ocupacional" (close)="cerrar()">
+  <app-modal title="Programar evaluación ocupacional" [wide]="true" (close)="cerrar()">
     <form #formulario="ngForm" class="schedule-form" (ngSubmit)="confirmar(formulario)" novalidate>
       @if (formError) {
         <p class="feedback error" role="alert">{{ formError }}</p>
       }
 
       <div class="candidate-summary">
-        <span class="avatar" aria-hidden="true">
-          {{ iniciales(seleccion.nombre) }}
-        </span>
+        <app-avatar-postulante
+          [id]="seleccion.id"
+          [nombre]="seleccion.nombre"
+          [puesto]="seleccion.puesto"
+        />
 
         <div>
           <strong>{{ seleccion.nombre }}</strong>
-          <small>{{ seleccion.puesto }}</small>
+          <small>DNI {{ seleccion.dni }} · {{ seleccion.puesto }}</small>
         </div>
       </div>
 
-      <div class="form-grid">
-        <label class="field">
-          Sede
+      <div class="schedule-layout">
+        <div class="schedule-fields">
+          <div class="form-grid">
+            <label class="field">
+              Sede
 
-          <select
-            name="sede"
-            [(ngModel)]="form.sede"
-            (ngModelChange)="cambioSede()"
-            [disabled]="saving"
-          >
-            @for (sede of servicio.sedes; track sede.name) {
-              <option [value]="sede.name">{{ sede.name }}</option>
-            }
-          </select>
-        </label>
+              <select
+                name="sede"
+                [(ngModel)]="form.sede"
+                (ngModelChange)="cambioSede()"
+                [disabled]="saving"
+              >
+                @for (sede of servicio.sedes; track sede.name) {
+                  <option [value]="sede.name">{{ sede.name }}</option>
+                }
+              </select>
+            </label>
 
-        <label class="field">
-          Fecha
+            <label class="field">
+              Fecha
 
-          <input
-            name="fecha"
-            type="date"
-            [min]="hoy"
-            required
-            [(ngModel)]="form.fecha"
-            (ngModelChange)="ajustarHora()"
-            [disabled]="saving"
-          />
-        </label>
+              <input
+                name="fecha"
+                type="date"
+                [min]="hoy"
+                required
+                [(ngModel)]="form.fecha"
+                (ngModelChange)="ajustarHora()"
+                [disabled]="saving"
+              />
+            </label>
 
-        <label class="field">
-          Hora
+            <label class="field">
+              Hora
 
-          <select name="hora" [(ngModel)]="form.hora" [disabled]="saving || !horarios.length">
-            @for (hora of horarios; track hora) {
-              <option [value]="hora">{{ hora }}</option>
-            } @empty {
-              <option value="">Sin horarios disponibles</option>
-            }
-          </select>
-        </label>
+              <select name="hora" [(ngModel)]="form.hora" [disabled]="saving || !horarios.length">
+                @for (hora of horarios; track hora) {
+                  <option [value]="hora">{{ hora }}</option>
+                } @empty {
+                  <option value="">Sin horarios disponibles</option>
+                }
+              </select>
+            </label>
 
-        <label class="field">
-          Tipo
+            <label class="field">
+              Tipo de evaluación
 
-          <select name="tipo" [(ngModel)]="form.tipo" [disabled]="saving">
-            @for (tipo of tipos; track tipo) {
-              <option [value]="tipo">{{ tipo }}</option>
-            }
-          </select>
-        </label>
+              <select name="tipo" [(ngModel)]="form.tipo" [disabled]="saving">
+                @for (tipo of tipos; track tipo) {
+                  <option [value]="tipo">{{ tipo }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            Recomendaciones para el postulante (opcional)
+            <textarea
+              name="recomendaciones"
+              rows="3"
+              [(ngModel)]="form.recomendaciones"
+              [disabled]="saving"
+              placeholder="Ej. Acudir en ayunas, presentar DNI original y llegar 15 minutos antes."
+            ></textarea>
+          </label>
+        </div>
+
+        @if (form.sede) {
+          @let infoSede = sedeSeleccionadaInfo;
+          <div class="location-card">
+            <div class="location-card__header">
+              <div>
+                <strong>Sede {{ form.sede }}</strong>
+                <small>{{ infoSede.direccion }}</small>
+              </div>
+            </div>
+            <div class="location-card__photo-wrap">
+              <img
+                class="location-card__photo"
+                [src]="infoSede.foto"
+                [alt]="'Instalaciones de Clínica Las Palmeras sede ' + form.sede"
+                (error)="usarFotoRespaldo($event)"
+              />
+              <span class="location-card__badge">
+                <app-icon name="clock" [size]="13" />
+                {{ infoSede.horario }}
+              </span>
+            </div>
+          </div>
+        }
       </div>
 
       <div class="modal-actions">

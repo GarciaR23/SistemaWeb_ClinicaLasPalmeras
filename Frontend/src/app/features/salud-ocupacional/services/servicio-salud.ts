@@ -6,12 +6,14 @@ import {
   nextId,
 } from '../../../core/services/almacenamiento-local';
 import { claveFecha, fechaCorta } from '../../../core/utils/formato';
+import { Notifications } from '../../../core/services/notificaciones';
 import { ApplicantsService } from '../../recursos-humanos/services/servicio-postulantes';
 import { HealthService } from '../../recursos-humanos/services/servicio-resultados-medicos';
 import { environment } from '../../../../environments/environment';
 import { CitaAgenda } from '../models/cita-agenda';
 import { IndicadorSalud, TrabajoPendiente } from '../models/resumen-salud';
 import {
+  ApartadoResultado,
   CONCLUSIONES,
   FilaAptitud,
   RegistroAptitud,
@@ -38,6 +40,7 @@ export class ServicioSaludOcupacional {
   private readonly health = inject(HealthService);
   private readonly applicants = inject(ApplicantsService);
   private readonly store = inject(LocalStore);
+  private readonly notifications = inject(Notifications);
 
   readonly sedes = this.health.sites;
   readonly citas = this.health.appointments;
@@ -133,6 +136,7 @@ export class ServicioSaludOcupacional {
           programacion: cita
             ? `${fechaCorta(cita.date)} · ${cita.time}${lugar ? ' · Sede ' + lugar : ''}`
             : undefined,
+          recomendaciones: cita?.recommendations,
           demostracion: false,
         };
       })
@@ -163,11 +167,19 @@ export class ServicioSaludOcupacional {
 
         return {
           id: cita.id,
+          applicationId: cita.applicationId,
           hora: cita.time,
           sede: cita.site ?? cita.place ?? '—',
           tipo: cita.type ?? 'Evaluación ocupacional',
           nombre: candidato?.name ?? 'Postulante no disponible',
           puesto: candidato?.role ?? '',
+          recomendaciones: cita.recommendations,
+          estadoAtencion:
+            cita.attendanceStatus ??
+            (this.aptitudes().some((a) => a.applicationId === cita.applicationId)
+              ? 'Atendida'
+              : 'Pendiente'),
+          motivoInasistencia: cita.noShowReason,
         };
       })
       .sort((a, b) => a.hora.localeCompare(b.hora));
@@ -304,13 +316,129 @@ export class ServicioSaludOcupacional {
     this.store.write('fitness', items);
     this.aptitudes.set(items);
 
+    if (datos.apartados?.length) {
+      this.guardarApartados(datos.applicationId, datos.apartados);
+    }
+
+    const citasActualizadas = this.citas().map((c) =>
+      c.applicationId === datos.applicationId
+        ? { ...c, attendanceStatus: 'Atendida' as const }
+        : c,
+    );
+    this.store.write('medical', citasActualizadas, false);
+    this.citas.set(citasActualizadas);
+
     try {
-      await this.applicants.status(datos.applicationId, 'Evaluado');
+      if (datos.conclusion === 'No apto') {
+        const motivoComunicable =
+          nota || 'No continúa en el proceso de selección tras la evaluación médica ocupacional.';
+        await this.applicants.status(datos.applicationId, 'Rechazado', motivoComunicable);
+        this.notifications.add(
+          'rrhh@clinicapalmeras.com',
+          'Evaluación ocupacional concluida',
+          `${candidato.name} (${candidato.role}): No apto. La postulación ha finalizado.`,
+          { role: 'rrhh', route: `/recursos-humanos/postulantes/${datos.applicationId}` },
+        );
+      } else {
+        await this.applicants.status(datos.applicationId, 'Evaluado');
+        this.notifications.add(
+          'rrhh@clinicapalmeras.com',
+          'Evaluación ocupacional concluida',
+          `${candidato.name} (${candidato.role}): ${datos.conclusion}. Revisa los resultados en Exámenes médicos.`,
+          { role: 'rrhh', route: '/recursos-humanos/examenes-medicos' },
+        );
+      }
     } catch {
       throw new Error(
         'El resultado se guardó, pero no se pudo actualizar el estado del postulante.',
       );
     }
+  }
+
+  obtenerApartados(applicationId: number): ApartadoResultado[] {
+    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
+      'medical-clinical-sections',
+      {},
+    );
+    const titulosPorDefecto: Record<string, string> = {
+      'apartado-1': 'Evaluación médica ocupacional',
+      'apartado-2': 'Análisis de laboratorio',
+      'apartado-3': 'Evaluación de agudeza visual',
+      'apartado-4': 'Evaluación cardiovascular',
+    };
+    const nombresGenericos = new Set([
+      'Apartado 1',
+      'Apartado 2',
+      'Apartado 3',
+      'Apartado 4',
+    ]);
+
+    const guardados = mapa[String(applicationId)];
+    if (guardados?.length) {
+      return guardados.map((item) => ({
+        ...item,
+        titulo:
+          !item.titulo || nombresGenericos.has(item.titulo)
+            ? (titulosPorDefecto[item.id] ?? item.titulo)
+            : item.titulo,
+      }));
+    }
+
+    return [
+      { id: 'apartado-1', titulo: titulosPorDefecto['apartado-1'], comentario: '' },
+      { id: 'apartado-2', titulo: titulosPorDefecto['apartado-2'], comentario: '' },
+      { id: 'apartado-3', titulo: titulosPorDefecto['apartado-3'], comentario: '' },
+      { id: 'apartado-4', titulo: titulosPorDefecto['apartado-4'], comentario: '' },
+    ];
+  }
+
+  guardarApartados(applicationId: number, apartados: ApartadoResultado[]): void {
+    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
+      'medical-clinical-sections',
+      {},
+    );
+    mapa[String(applicationId)] = apartados;
+    this.store.write('medical-clinical-sections', mapa, false);
+  }
+
+  async registrarInasistencia(
+    applicationId: number,
+    appointmentId: number,
+    motivo: string,
+  ): Promise<void> {
+    const reason = motivo.trim();
+    if (!reason) {
+      throw new Error('Ingresa el motivo de la inasistencia.');
+    }
+
+    const candidato = this.applicants
+      .candidates()
+      .find((item) => item.id === applicationId);
+
+    if (!candidato) {
+      throw new Error('No se encontró el postulante.');
+    }
+
+    const citasActualizadas = this.citas().map((c) =>
+      c.id === appointmentId
+        ? { ...c, attendanceStatus: 'Inasistencia' as const, noShowReason: reason }
+        : c,
+    );
+    this.store.write('medical', citasActualizadas);
+    this.citas.set(citasActualizadas);
+
+    await this.applicants.status(
+      applicationId,
+      'Rechazado',
+      `Inasistencia a examen médico: ${reason}`,
+    );
+
+    this.notifications.add(
+      'rrhh@clinicapalmeras.com',
+      'Inasistencia a examen médico',
+      `${candidato.name} (${candidato.role}) no asistió al examen médico. Motivo: ${reason}`,
+      { role: 'rrhh', route: `/recursos-humanos/postulantes/${applicationId}` },
+    );
   }
 
   private ultimaCita(applicationId: number) {
@@ -391,6 +519,7 @@ export class ServicioSaludOcupacional {
       datos.hora,
       datos.sede,
       datos.tipo,
+      datos.recomendaciones,
     );
   }
 }

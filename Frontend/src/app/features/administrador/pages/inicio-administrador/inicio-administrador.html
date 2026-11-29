@@ -1,34 +1,38 @@
 <div class="dashboard">
-  <section class="hero" aria-labelledby="hero-titulo">
-    <div class="hero__contenido">
-      <p class="hero__eyebrow">Control de plataforma</p>
+  <header class="portal-hero portal-hero--rrhh" aria-labelledby="hero-titulo">
+    <div class="portal-hero-copy">
+      <span class="dashboard-eyebrow">Control de plataforma · Clínica Las Palmeras</span>
 
-      <h1 id="hero-titulo" class="hero__titulo">
+      <h1 id="hero-titulo">
         Bienvenido{{ nombre ? ', ' + nombre : '' }}.
+        <span class="wave-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" />
+            <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" />
+            <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" />
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+        </span>
       </h1>
 
-      <p class="hero__texto">
+      <p>
         Gestiona accesos y supervisa cada etapa del proceso de selección desde
         un solo lugar.
       </p>
 
-      <a class="hero__boton" routerLink="/administrador/usuarios">
-        <span>Gestionar accesos</span>
-        <app-icon name="arrow" [size]="15" />
+      <a class="hero-action" routerLink="/administrador/usuarios">
+        Gestionar accesos <span aria-hidden="true">→</span>
       </a>
     </div>
 
-    <div class="hero__marco">
-      <img
-        class="hero__imagen"
-        [src]="imagen"
-        alt="Administración de personal y control de accesos de la clínica"
-        width="280"
-        height="175"
-        (error)="usarIlustracion()"
-      />
-    </div>
-  </section>
+    <img
+      class="portal-hero-art"
+      [src]="imagen"
+      alt="Administración de personal y control de accesos de la clínica"
+      (error)="usarIlustracion()"
+    />
+    <span class="hero-decoration" aria-hidden="true"></span>
+  </header>
 
   @if (error) {
     <p class="feedback error" role="alert">{{ error }}</p>
@@ -60,45 +64,163 @@
       }
     </section>
 
-    <div class="paneles">
+    <div class="paneles paneles--principal">
       <section
-        class="tarjeta panel"
-        aria-labelledby="titulo-accesos"
+        class="tarjeta panel chart-card"
+        aria-labelledby="titulo-graficos"
         [style.--i]="4"
       >
-        <header class="panel__cabecera">
+        <header class="panel__cabecera panel__cabecera--chart">
           <div>
-            <h2 id="titulo-accesos" class="panel__titulo">Administración rápida</h2>
-            <p class="panel__subtitulo">Accesos de gestión y control</p>
+            <h2 id="titulo-graficos" class="panel__titulo">
+              Análisis y distribución de la plataforma
+            </h2>
+            <p class="panel__subtitulo">
+              @if (chartView === 'roles') {
+                Distribución de cuentas registradas por rol
+              } @else if (chartView === 'estado') {
+                Estado operativo de accesos y sesiones
+              } @else {
+                Eventos recientes de auditoría por módulo
+              }
+            </p>
+          </div>
+
+          <div class="chart-tabs" role="tablist" aria-label="Tipo de esquema gráfico">
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="chartView === 'roles'"
+              [class.is-active]="chartView === 'roles'"
+              (click)="cambiarVistaGrafico('roles')"
+            >
+              Roles
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="chartView === 'estado'"
+              [class.is-active]="chartView === 'estado'"
+              (click)="cambiarVistaGrafico('estado')"
+            >
+              Cuentas
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="chartView === 'actividad'"
+              [class.is-active]="chartView === 'actividad'"
+              (click)="cambiarVistaGrafico('actividad')"
+            >
+              Auditoría
+            </button>
           </div>
         </header>
 
-        <nav aria-label="Accesos rápidos">
-          <ul class="lista">
-            @for (acceso of accesos; track acceso.ruta) {
-              <li>
-                <a
-                  class="lista__item"
-                  [routerLink]="acceso.ruta"
-                  [attr.data-tono]="tonos[$index % tonos.length]"
+        @if (chartView === 'roles') {
+          <div class="selection-chart-layout">
+            <div class="selection-list" aria-label="Cuentas por rol">
+              @for (item of distribucionRoles; track item.nombre) {
+                <button
+                  type="button"
+                  class="selection-item"
+                  [class.is-selected]="rolSeleccionado === $index"
+                  [attr.aria-pressed]="rolSeleccionado === $index"
+                  (click)="seleccionarRol($index)"
                 >
-                  <span class="lista__icono" aria-hidden="true">
-                    <app-icon [name]="acceso.icono" [size]="18" />
-                  </span>
+                  <span class="selection-swatch" [style.background]="item.color"></span>
+                  <span class="selection-label">{{ item.nombre }}</span>
+                  <strong>{{ item.cantidad }}</strong>
+                </button>
+              }
 
-                  <span class="lista__texto">
-                    <strong>{{ acceso.titulo }}</strong>
-                    <small>{{ acceso.descripcion }}</small>
-                  </span>
+              <a class="chart-drilldown" routerLink="/administrador/usuarios">
+                Gestionar {{ totalUsuarios }} usuarios
+                <app-icon name="arrow" [size]="14" />
+              </a>
+            </div>
 
-                  <span class="lista__flecha" aria-hidden="true">
-                    <app-icon name="arrow" [size]="16" />
-                  </span>
-                </a>
-              </li>
+            <div class="donut-wrap">
+              <svg
+                class="donut-chart"
+                viewBox="0 0 200 200"
+                role="img"
+                [attr.aria-label]="'Distribución por rol. ' + rolActivo.nombre + ': ' + rolActivo.cantidad"
+              >
+                <circle class="donut-track" cx="100" cy="100" r="72" />
+                <g transform="rotate(-90 100 100)">
+                  @for (item of distribucionRoles; track item.nombre; let i = $index) {
+                    <circle
+                      class="donut-segment"
+                      [class.donut-segment--active]="rolSeleccionado === i"
+                      cx="100"
+                      cy="100"
+                      r="72"
+                      fill="none"
+                      [attr.stroke]="item.color"
+                      [attr.stroke-dasharray]="longitudSegmento(i) + ' ' + circunferencia"
+                      [attr.stroke-dashoffset]="desplazamientoSegmento(i)"
+                      tabindex="0"
+                      role="button"
+                      [attr.aria-label]="item.nombre + ': ' + item.cantidad + ' cuentas'"
+                      (click)="seleccionarRol(i)"
+                      (keydown.enter)="seleccionarRol(i)"
+                      (keydown.space)="$event.preventDefault(); seleccionarRol(i)"
+                    />
+                  }
+                </g>
+              </svg>
+              <div class="donut-center" aria-live="polite">
+                <strong>{{ rolActivo.cantidad }}</strong>
+                <span>{{ rolActivo.nombre }}</span>
+              </div>
+            </div>
+          </div>
+        } @else if (chartView === 'estado') {
+          <div class="bars-chart" aria-label="Estado de cuentas">
+            @for (item of estadoCuentasGrafico; track item.nombre) {
+              <div class="bar-row">
+                <div class="bar-meta">
+                  <span>{{ item.nombre }}</span>
+                  <strong>{{ item.cantidad }} ({{ item.porcentaje }}%)</strong>
+                </div>
+                <div class="bar-track">
+                  <div
+                    class="bar-fill"
+                    [style.width.%]="item.porcentaje * barsProgress"
+                    [style.background]="item.color"
+                  ></div>
+                </div>
+              </div>
             }
-          </ul>
-        </nav>
+            <a class="chart-drilldown" routerLink="/administrador/usuarios">
+              Ver detalle de cuentas <app-icon name="arrow" [size]="14" />
+            </a>
+          </div>
+        } @else {
+          <div class="columns-chart" aria-label="Actividad de auditoría por módulo">
+            <div class="columns-grid">
+              @for (col of actividadModulosGrafico; track col.nombre) {
+                <div class="column-item">
+                  <span class="column-value">{{ col.cantidad }} eventos</span>
+                  <div class="column-track">
+                    <div
+                      class="column-fill"
+                      [style.height.%]="col.porcentaje * barsProgress"
+                      [style.background]="col.color"
+                    ></div>
+                  </div>
+                  <span class="column-label">{{ col.nombre }}</span>
+                </div>
+              } @empty {
+                <p class="empty">No hay eventos de auditoría registrados.</p>
+              }
+            </div>
+            <a class="chart-drilldown" routerLink="/administrador/auditoria">
+              Ir al registro de auditoría <app-icon name="arrow" [size]="14" />
+            </a>
+          </div>
+        }
       </section>
 
       <section
@@ -136,5 +258,45 @@
         </ul>
       </section>
     </div>
+
+    <section
+      class="tarjeta panel"
+      aria-labelledby="titulo-accesos"
+      [style.--i]="6"
+    >
+      <header class="panel__cabecera">
+        <div>
+          <h2 id="titulo-accesos" class="panel__titulo">Administración rápida</h2>
+          <p class="panel__subtitulo">Accesos de gestión y control</p>
+        </div>
+      </header>
+
+      <nav aria-label="Accesos rápidos">
+        <ul class="lista lista--accesos">
+          @for (acceso of accesos; track acceso.ruta) {
+            <li>
+              <a
+                class="lista__item"
+                [routerLink]="acceso.ruta"
+                [attr.data-tono]="tonos[$index % tonos.length]"
+              >
+                <span class="lista__icono" aria-hidden="true">
+                  <app-icon [name]="acceso.icono" [size]="18" />
+                </span>
+
+                <span class="lista__texto">
+                  <strong>{{ acceso.titulo }}</strong>
+                  <small>{{ acceso.descripcion }}</small>
+                </span>
+
+                <span class="lista__flecha" aria-hidden="true">
+                  <app-icon name="arrow" [size]="16" />
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+    </section>
   }
 </div>

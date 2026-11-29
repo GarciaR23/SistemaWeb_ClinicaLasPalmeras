@@ -5,84 +5,138 @@
     <span class="contador-badge">{{ evaluaciones().length }} programadas</span>
   </div>
 
-  @for (ev of evaluaciones(); track ev.id) {
-    <article class="tarjeta evaluacion">
-      <div class="evaluacion__cabecera-principal">
-        <div class="evaluacion__icono">
-          <app-icono nombre="estetoscopio" [tamano]="24" />
+  <div class="evaluaciones-layout">
+    <aside class="tarjeta ubicacion-card" aria-label="Ubicación de la evaluación">
+      <div class="ubicacion-card__cabecera">
+        <span class="ubicacion-card__icono" aria-hidden="true">
+          <app-icono nombre="ubicacion" [tamano]="20" />
+        </span>
+        <div>
+          <h2>¿Dónde es tu evaluación?</h2>
+          <p>{{ sedePrincipal() ? 'Sede ' + sedePrincipal() : 'Ubicación pendiente de programación' }}</p>
         </div>
+      </div>
 
-        <div class="evaluacion__titulos">
-          <div class="evaluacion__etiqueta-row">
-            <span class="evaluacion__etiqueta">EVALUACIÓN MÉDICA OCUPACIONAL</span>
+      @if (mapEmbedUrl(); as mapUrl) {
+        <div class="ubicacion-card__mapa-wrap">
+          <iframe
+            class="ubicacion-card__mapa"
+            [src]="mapUrl"
+            title="Mapa de ubicación de la evaluación médica"
+            loading="lazy"
+          ></iframe>
+        </div>
+      } @else {
+        <div class="ubicacion-card__placeholder">
+          <app-icono nombre="ubicacion" [tamano]="28" />
+          <span>Mapa disponible cuando Salud Ocupacional confirme la sede de tu cita.</span>
+        </div>
+      }
+
+      <button
+        type="button"
+        class="btn-como-llegar"
+        [disabled]="!sedePrincipal()"
+        (click)="abrirComoLlegar()"
+      >
+        <span>Ver cómo llegar</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 17 17 7" />
+          <path d="M7 7h10v10" />
+        </svg>
+      </button>
+    </aside>
+
+    <div class="evaluaciones-lista">
+      @for (ev of evaluaciones(); track ev.id) {
+        <article class="tarjeta evaluacion">
+          <header class="evaluacion__cabecera">
+            <div class="evaluacion__cabecera-izq">
+              <div class="evaluacion__calendario-badge">
+                <span class="cal-mes">{{ obtenerMes(ev.fecha) }}</span>
+                <span class="cal-dia">{{ obtenerDia(ev.fecha) }}</span>
+              </div>
+              <div class="evaluacion__titulos">
+                <span class="evaluacion__etiqueta">EVALUACIÓN MÉDICA OCUPACIONAL</span>
+                <h2>{{ ev.tipo }}</h2>
+              </div>
+            </div>
             <span class="evaluacion__estado">Programada</span>
+          </header>
+
+          <div class="evaluacion__datos">
+            <div class="dato-chip">
+              <span class="dato-chip__icono"><app-icono nombre="calendario" [tamano]="16" /></span>
+              <div>
+                <small>Día y fecha</small>
+                <strong>{{ fechaLarga(ev.fecha) }}</strong>
+              </div>
+            </div>
+
+            <div class="dato-chip">
+              <span class="dato-chip__icono"><app-icono nombre="grafico" [tamano]="16" /></span>
+              <div>
+                <small>Hora</small>
+                <strong>{{ ev.hora ? ev.hora + ' hrs' : 'Pendiente' }}</strong>
+              </div>
+            </div>
+
+            <div class="dato-chip">
+              <span class="dato-chip__icono"><app-icono nombre="ubicacion" [tamano]="16" /></span>
+              <div>
+                <small>Lugar / Sede</small>
+                <strong>{{ ev.sede ? 'Sede ' + ev.sede : 'Pendiente' }}</strong>
+              </div>
+            </div>
           </div>
-          <h2>{{ ev.tipo }}</h2>
-        </div>
-      </div>
 
-      <div class="evaluacion__datos">
-        <div class="dato-chip">
-          <span class="dato-chip__icono"><app-icono nombre="calendario" [tamano]="16" /></span>
-          <div>
-            <small>Fecha</small>
-            <strong>{{ ev.fecha | date: 'EEEE, d \'de\' MMMM' }}</strong>
+          <div class="evaluacion__indicaciones">
+            <div class="indicaciones__contenido">
+              <strong>Recomendaciones</strong>
+              @if (ev.indicaciones) {
+                <p>{{ ev.indicaciones }}</p>
+              } @else {
+                <p>Todavía no se han proporcionado recomendaciones para esta cita.</p>
+              }
+            </div>
+            <span class="indicaciones__alerta-icono" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <path d="M12 9v4" />
+                <path d="M12 17h.01" />
+              </svg>
+            </span>
           </div>
-        </div>
 
-        <div class="dato-chip">
-          <span class="dato-chip__icono"><app-icono nombre="grafico" [tamano]="16" /></span>
-          <div>
-            <small>Horario</small>
-            <strong>{{ ev.hora }} hrs</strong>
-          </div>
-        </div>
-
-        <div class="dato-chip dato-chip--sede">
-          <span class="dato-chip__icono"><app-icono nombre="ubicacion" [tamano]="16" /></span>
-          <div>
-            <small>Sede y Consultorio</small>
-            <strong>{{ ev.sede }}</strong>
-          </div>
-        </div>
-      </div>
-
-      <div class="evaluacion__indicaciones">
-        <div class="indicaciones__cabecera">
-          <app-icono nombre="check" [tamano]="16" />
-          <strong>Indicaciones y preparación del postulante</strong>
-        </div>
-        <p>{{ ev.indicaciones }}</p>
-      </div>
-
-      <footer class="evaluacion__acciones">
-        <button
-          type="button"
-          class="btn-orden"
-          [disabled]="descargandoId() === ev.id"
-          (click)="descargarOrden(ev)"
-        >
-          <app-icono [nombre]="descargandoId() === ev.id ? 'check' : 'documento'" [tamano]="15" />
-          <span>{{ descargandoId() === ev.id ? 'Descargando orden médica...' : 'Descargar orden médica autorizada' }}</span>
-        </button>
-      </footer>
-    </article>
-  } @empty {
-    <app-estado-vacio
-      icono="estetoscopio"
-      titulo="No tienes evaluaciones programadas"
-      descripcion="Las citas de salud ocupacional aparecerán aquí una vez coordinadas por el área de Recursos Humanos."
-    />
-  }
+          <footer class="evaluacion__acciones">
+            <button
+              type="button"
+              class="btn-orden"
+              (click)="descargarOrden(ev)"
+            >
+              <app-icono nombre="documento" [tamano]="15" />
+              <span>Descargar orden médica autorizada</span>
+            </button>
+          </footer>
+        </article>
+      } @empty {
+        <app-estado-vacio
+          icono="estetoscopio"
+          titulo="No tienes evaluaciones programadas"
+          descripcion="Las citas de salud ocupacional aparecerán aquí una vez coordinadas por Salud Ocupacional."
+        />
+      }
+    </div>
+  </div>
 
   <aside class="tarjeta aviso-seguridad">
     <div class="aviso-seguridad__icono">
       <app-icono nombre="estetoscopio" [tamano]="20" />
     </div>
     <div class="aviso-seguridad__texto">
-      <strong>Confidencialidad Médica y Protocolo Ocupacional</strong>
+      <strong>Confidencialidad médica y protocolo ocupacional</strong>
       <p>
-        Este portal muestra únicamente fechas de programación e indicaciones autorizadas según la Ley General de Salud. Los resultados clínicos de aptitud médica se emiten bajo estricta reserva y conformidad por el Servicio de Salud Ocupacional.
+        Este portal muestra únicamente la programación e indicaciones autorizadas de tu cita. Los resultados clínicos y diagnósticos permanecen bajo reserva exclusiva del Servicio de Salud Ocupacional.
       </p>
     </div>
   </aside>

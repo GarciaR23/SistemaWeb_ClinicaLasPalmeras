@@ -50,6 +50,39 @@
         </div>
       </div>
     </article>
+
+    @if (confirmando()) {
+      <app-modal title="Confirmar envío de postulación" [wide]="true" (close)="cerrarConfirmacion()">
+        <div class="postulacion-confirm">
+          @if (!perfilCompleto()) {
+            <p>
+              Antes de postular a <strong>{{ v.titulo }}</strong>, completa tu información personal y adjunta tu CV en PDF en <strong>Información personal</strong>.
+            </p>
+            <div class="detalle__acciones">
+              <button type="button" class="boton" (click)="cerrarConfirmacion()">Cerrar</button>
+              <a class="boton boton--primario" routerLink="/postulante/informacion-personal">
+                Ir a Información personal
+              </a>
+            </div>
+          } @else {
+            <p>
+              ¿Confirmas compartir tu información personal y CV ({{ perfil().cv?.name }}) para postular a <strong>{{ v.titulo }}</strong>?
+            </p>
+            @if (errorPostulacion()) {
+              <p class="alerta alerta--error" role="alert">{{ errorPostulacion() }}</p>
+            }
+            <div class="detalle__acciones">
+              <button type="button" class="boton" [disabled]="enviando()" (click)="cerrarConfirmacion()">
+                Cancelar
+              </button>
+              <button type="button" class="boton boton--primario" [disabled]="enviando()" (click)="confirmarPostulacion()">
+                {{ enviando() ? 'Enviando...' : 'Confirmar y postular' }}
+              </button>
+            </div>
+          }
+        </div>
+      </app-modal>
+    }
   } @else {
     <app-estado-vacio
       icono="maletin"

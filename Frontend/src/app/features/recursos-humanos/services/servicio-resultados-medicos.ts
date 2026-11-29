@@ -5,6 +5,7 @@ import {
   nextId,
 } from '../../../core/services/almacenamiento-local';
 import { ApiClient } from '../../../core/services/cliente-api';
+import { Notifications } from '../../../core/services/notificaciones';
 import { ApplicantsService } from './servicio-postulantes';
 import { Appointment } from '../models/entrevista';
 import { Fitness } from '../models/aptitud';
@@ -22,6 +23,7 @@ export class HealthService {
   private readonly store = inject(LocalStore);
   private readonly api = inject(ApiClient);
   private readonly applicants = inject(ApplicantsService);
+  private readonly notifications = inject(Notifications);
 
   // Horarios de ejemplo del frontend.
   readonly sites: MedicalSite[] = [
@@ -99,6 +101,7 @@ export class HealthService {
     time: string,
     site: string,
     type?: string,
+    recommendations?: string,
   ): Promise<void> {
     if (!environment.demoMode) {
       throw new Error(
@@ -138,6 +141,8 @@ export class HealthService {
       );
     }
 
+    const cleanRecs = recommendations?.trim();
+
     const appointment: Appointment = {
       id: nextId(this.appointments()),
       applicationId,
@@ -145,6 +150,8 @@ export class HealthService {
       time,
       site,
       ...(type ? { type } : {}),
+      ...(cleanRecs ? { recommendations: cleanRecs } : {}),
+      attendanceStatus: 'Pendiente',
     };
 
     const items = [...this.appointments(), appointment];
@@ -154,6 +161,13 @@ export class HealthService {
 
     try {
       await this.applicants.status(applicationId, 'Examen médico');
+      const recTexto = cleanRecs ? ` Recomendaciones: ${cleanRecs}` : '';
+      this.notifications.add(
+        candidate.email,
+        'Examen médico programado',
+        `Tu evaluación ocupacional será el ${date} a las ${time} en Sede ${site}.${recTexto}`,
+        { role: 'applicant', route: '/postulante/mis-evaluaciones' },
+      );
     } catch {
       throw new Error(
         'La cita se guardó, pero no se pudo completar la actualización del estado. Revisa el perfil del postulante.',

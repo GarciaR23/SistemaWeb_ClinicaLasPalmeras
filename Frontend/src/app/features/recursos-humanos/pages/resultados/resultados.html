@@ -4,39 +4,45 @@
             <span class="eyebrow">Selección de talento</span>
             <h1>Resultados</h1>
         </div>
-
-        <button type="button" class="btn btn-secondary" [disabled]="loading || !rows.length" (click)="download()">
-            <app-icon name="file" [size]="18" />
-            Exportar CSV
-        </button>
     </header>
 
-    <section class="card filters">
-        <label class="field search-field">
-            Buscar candidato
-
-            <div class="search-control">
-                <app-icon name="search" [size]="19" />
-
-                <input type="search" [(ngModel)]="query" placeholder="Nombre o puesto…" />
-            </div>
+    <div class="barra-busqueda">
+        <label class="buscador" for="buscar-resultado">
+            <app-icon name="search" [size]="18" />
+            <input
+                id="buscar-resultado"
+                type="search"
+                [(ngModel)]="query"
+                (ngModelChange)="page = 1"
+                placeholder="Buscar por nombre, vacante o conclusión…"
+                autocomplete="off"
+            />
         </label>
 
-        <label class="field">
-            Estado
-
-            <select [(ngModel)]="status">
-                <option>Todos</option>
-                <option>Evaluado</option>
-                <option>Contratado</option>
-                <option>Rechazado</option>
-            </select>
-        </label>
-
-        <button type="button" class="btn btn-secondary clear-button" [disabled]="!hasFilters" (click)="clearFilters()">
-            Limpiar filtros
+        <button
+            type="button"
+            class="btn-filtros"
+            [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
+            [attr.aria-expanded]="filtrosAbiertos"
+            (click)="filtrosAbiertos = true"
+        >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="7" y1="12" x2="17" y2="12" />
+                <line x1="10" y1="18" x2="14" y2="18" />
+            </svg>
+            <span>Filtros</span>
+            @if (filtrosActivosCount > 0) {
+                <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
+            }
         </button>
-    </section>
+
+        @if (hasFilters) {
+            <button type="button" class="btn btn-secondary btn-limpiar" (click)="clearFilters()">
+                Limpiar filtros
+            </button>
+        }
+    </div>
 
     @if (error) {
     <p class="error" role="alert">{{ error }}</p>
@@ -56,7 +62,9 @@
                 <thead>
                     <tr>
                         <th scope="col">Postulante</th>
-                        <th scope="col">Puesto</th>
+                        <th scope="col">Vacante</th>
+                        <th scope="col">Fecha de recepción</th>
+                        <th scope="col" class="center">Conclusión ocupacional</th>
                         <th scope="col" class="center">Estado</th>
                         <th scope="col" class="center">Acción</th>
                     </tr>
@@ -65,43 +73,57 @@
                 <tbody>
                     @if (loading) {
                     <tr>
-                        <td colspan="4" class="empty">
+                        <td colspan="6" class="empty">
                             Cargando resultados…
                         </td>
                     </tr>
                     } @else {
-                    @for (candidate of rows; track candidate.id) {
+                    @for (row of pagedRows; track row.candidate.id) {
                     <tr>
                         <td>
                             <div class="person">
-                                <app-avatar-postulante [id]="candidate.id" [nombre]="candidate.name" [puesto]="candidate.role" [experiencia]="candidate.experience" [ubicacion]="candidate.location" size="small" />
+                                <app-avatar-postulante [id]="row.candidate.id" [nombre]="row.candidate.name" [puesto]="row.candidate.role" [experiencia]="row.candidate.experience" [ubicacion]="row.candidate.location" size="small" />
 
                                 <div>
-                                    <strong>{{ candidate.name }}</strong>
-                                    <small>{{ candidate.email }}</small>
+                                    <strong>{{ row.candidate.name }}</strong>
+                                    <small>{{ row.candidate.email }}</small>
                                 </div>
                             </div>
                         </td>
 
-                        <td>{{ candidate.role }}</td>
+                        <td>{{ row.candidate.role }}</td>
+
+                        <td>{{ formatReceptionDate(row.fitness?.registeredAt) }}</td>
 
                         <td class="center">
-                            <app-badge [status]="candidate.status" />
+                            @if (row.fitness?.conclusion) {
+                                <span
+                                    class="conclusion-pill"
+                                    [class.conclusion-pill--apto]="row.fitness?.conclusion === 'Apto'"
+                                    [class.conclusion-pill--restr]="row.fitness?.conclusion === 'Apto con restricciones'"
+                                    [class.conclusion-pill--no]="row.fitness?.conclusion === 'No apto'"
+                                >
+                                    {{ row.fitness?.conclusion }}
+                                </span>
+                            } @else {
+                                <span class="muted">Sin evaluación médica</span>
+                            }
                         </td>
 
                         <td class="center">
-                            <a class="btn btn-profile" [routerLink]="[
-                      '/recursos-humanos/resultados',
-                      candidate.id
-                    ]">
-                                Ver resultado
-                            </a>
+                            <app-badge [status]="row.candidate.status" />
+                        </td>
+
+                        <td class="center">
+                            <button type="button" class="btn btn-profile" (click)="openSummary(row)">
+                                Ver resumen
+                            </button>
                         </td>
                     </tr>
                     } @empty {
                     <tr>
-                        <td colspan="4" class="empty">
-                            No hay resultados para estos filtros.
+                        <td colspan="6" class="empty">
+                            No hay resultados registrados para estos filtros.
                         </td>
                     </tr>
                     }
@@ -109,5 +131,287 @@
                 </tbody>
             </table>
         </div>
+
+        @if (!loading && totalPages > 1) {
+            <nav class="carousel-pager" aria-label="Paginación de resultados">
+                <button
+                    type="button"
+                    class="carousel-btn"
+                    [disabled]="currentPage === 1"
+                    (click)="prevPage()"
+                >
+                    <app-icon name="back" [size]="16" />
+                    Anterior
+                </button>
+
+                <div class="carousel-dots">
+                    @for (p of pageNumbers; track p) {
+                        <button
+                            type="button"
+                            class="carousel-dot"
+                            [class.is-active]="p === currentPage"
+                            [attr.aria-current]="p === currentPage ? 'page' : null"
+                            (click)="goToPage(p)"
+                        >
+                            {{ p }}
+                        </button>
+                    }
+                </div>
+
+                <button
+                    type="button"
+                    class="carousel-btn"
+                    [disabled]="currentPage === totalPages"
+                    (click)="nextPage()"
+                >
+                    Siguiente
+                    <app-icon name="arrow" [size]="16" />
+                </button>
+            </nav>
+        }
     </section>
 </div>
+
+@if (filtrosAbiertos) {
+<div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
+    <aside
+        class="offcanvas-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Filtros de resultados"
+        (click)="$event.stopPropagation()"
+    >
+        <header class="offcanvas-header">
+            <div>
+                <span class="offcanvas-eyebrow">Refinar búsqueda</span>
+                <h2>Filtros de resultados</h2>
+            </div>
+
+            <button
+                type="button"
+                class="offcanvas-close"
+                aria-label="Cerrar filtros"
+                (click)="filtrosAbiertos = false"
+            >
+                <app-icon name="close" [size]="18" />
+            </button>
+        </header>
+
+        <div class="offcanvas-body">
+            <div class="offcanvas-group">
+                <label class="offcanvas-label" for="offcanvas-res-puesto">Vacante / Puesto</label>
+                <div class="select-wrap">
+                    <select id="offcanvas-res-puesto" class="offcanvas-select" [(ngModel)]="roleFilter">
+                        <option value="Todos">Todos los puestos</option>
+                        @for (r of roles; track r) {
+                            <option [value]="r">{{ r }}</option>
+                        }
+                    </select>
+                    <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </div>
+            </div>
+
+            <div class="offcanvas-group">
+                <label class="offcanvas-label" for="offcanvas-res-conclusion">Conclusión ocupacional</label>
+                <div class="select-wrap">
+                    <select id="offcanvas-res-conclusion" class="offcanvas-select" [(ngModel)]="conclusionFilter">
+                        <option value="Todas">Todas las conclusiones</option>
+                        <option value="Apto">Apto</option>
+                        <option value="Apto con restricciones">Apto con restricciones</option>
+                        <option value="No apto">No apto</option>
+                        <option value="Sin evaluación médica">Sin evaluación médica</option>
+                    </select>
+                    <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </div>
+            </div>
+
+            <div class="offcanvas-group">
+                <label class="offcanvas-label" for="offcanvas-res-estado">Estado del proceso</label>
+                <div class="select-wrap">
+                    <select id="offcanvas-res-estado" class="offcanvas-select" [(ngModel)]="status">
+                        <option value="Todos">Todos los estados</option>
+                        <option value="Contratado">Contratado</option>
+                        <option value="Rechazado">Rechazado</option>
+                        <option value="Evaluado">Evaluado</option>
+                    </select>
+                    <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </div>
+            </div>
+
+            <div class="offcanvas-group">
+                <label class="offcanvas-label" for="offcanvas-res-ubicacion">Ubicación</label>
+                <div class="select-wrap">
+                    <select id="offcanvas-res-ubicacion" class="offcanvas-select" [(ngModel)]="locationFilter">
+                        <option value="Todas">Todas las ubicaciones</option>
+                        @for (loc of locations; track loc) {
+                            <option [value]="loc">{{ loc }}</option>
+                        }
+                    </select>
+                    <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <footer class="offcanvas-footer">
+            <button
+                type="button"
+                class="btn btn-secondary"
+                [disabled]="!hasFilters"
+                (click)="clearFilters()"
+            >
+                Limpiar filtros
+            </button>
+            <button
+                type="button"
+                class="btn btn-primary"
+                (click)="filtrosAbiertos = false"
+            >
+                Aplicar filtros
+            </button>
+        </footer>
+    </aside>
+</div>
+}
+
+@if (selectedSummary; as item) {
+<app-modal title="Resumen final del proceso" [wide]="true" (close)="selectedSummary = null">
+    <div class="summary-modal">
+        <div class="summary-hero">
+            <app-avatar-postulante
+                [id]="item.candidate.id"
+                [nombre]="item.candidate.name"
+                [puesto]="item.candidate.role"
+                [experiencia]="item.candidate.experience"
+                [ubicacion]="item.candidate.location"
+                size="medium"
+            />
+            <div class="summary-hero__info">
+                <strong>{{ item.candidate.name }}</strong>
+                <span>{{ item.candidate.role }}</span>
+                <small>{{ item.candidate.email }} · {{ item.candidate.phone || 'Sin teléfono' }} · DNI {{ item.candidate.dni || 'Sin registrar' }}</small>
+            </div>
+            <app-badge [status]="item.candidate.status" />
+        </div>
+
+        @if (item.candidate.status === 'Rechazado') {
+        <div class="rejection-summary-card" role="status">
+            <div class="rejection-summary-head">
+                <app-icon name="close" [size]="20" />
+                <div>
+                    <h3>Postulación finalizada (Rechazado)</h3>
+                    <p>Detalle de la etapa alcanzada y el motivo registrado</p>
+                </div>
+            </div>
+            <dl class="rejection-summary-dl">
+                <div>
+                    <dt>Etapa en la que se quedó</dt>
+                    <dd>{{ item.candidate.statusBeforeRejection || 'No registrada' }}</dd>
+                </div>
+                <div>
+                    <dt>Motivo del rechazo</dt>
+                    <dd>{{ item.candidate.rejectionReason || 'No se registró un motivo específico.' }}</dd>
+                </div>
+            </dl>
+        </div>
+        } @else {
+        <div class="final-review-grid">
+            <section class="final-stage-card">
+                <header class="final-stage-card__head">
+                    <span class="final-stage-icon"><app-icon name="user" [size]="16" /></span>
+                    <h3>1. Perfil del postulante</h3>
+                </header>
+                <dl class="final-stage-dl">
+                    <div><dt>Experiencia</dt><dd>{{ item.candidate.experience || 'Sin registrar' }}</dd></div>
+                    <div><dt>Estudios</dt><dd>{{ item.candidate.studies || 'Sin registrar' }}</dd></div>
+                    <div><dt>Pretensión</dt><dd>{{ item.candidate.salaryExpectation || 'Sin registrar' }}</dd></div>
+                    <div><dt>Disponibilidad</dt><dd>{{ item.candidate.availability || 'Sin registrar' }}</dd></div>
+                </dl>
+            </section>
+
+            <section class="final-stage-card">
+                <header class="final-stage-card__head">
+                    <span class="final-stage-icon"><app-icon name="file" [size]="16" /></span>
+                    <h3>2. Preselección</h3>
+                </header>
+                @if (item.candidate.requestedDocuments?.length) {
+                <ul class="final-check-list">
+                    @for (doc of item.candidate.requestedDocuments!; track doc.id) {
+                    <li>
+                        <app-icon name="check" [size]="13" />
+                        <span>{{ doc.requirement }}</span>
+                    </li>
+                    }
+                </ul>
+                } @else {
+                <p class="final-stage-empty">CV verificado en etapa de preselección.</p>
+                }
+            </section>
+
+            <section class="final-stage-card">
+                <header class="final-stage-card__head">
+                    <span class="final-stage-icon"><app-icon name="chart" [size]="16" /></span>
+                    <h3>3. Entrevista laboral</h3>
+                </header>
+                <dl class="final-stage-dl">
+                    <div>
+                        <dt>Resultado</dt>
+                        <dd>{{ item.evaluation?.result || 'Sin registrar' }}</dd>
+                    </div>
+                    <div>
+                        <dt>Puntaje</dt>
+                        <dd>{{ item.evaluation ? item.evaluation.score + ' / 100' : 'Sin registrar' }}</dd>
+                    </div>
+                    @if (item.interview; as iv) {
+                    <div>
+                        <dt>Modalidad</dt>
+                        <dd>{{ iv.modality || 'Presencial' }} · {{ iv.date }}</dd>
+                    </div>
+                    }
+                    @if (item.evaluation?.notes) {
+                    <div>
+                        <dt>Notas</dt>
+                        <dd>{{ item.evaluation!.notes }}</dd>
+                    </div>
+                    }
+                </dl>
+            </section>
+
+            <section class="final-stage-card">
+                <header class="final-stage-card__head">
+                    <span class="final-stage-icon"><app-icon name="medical" [size]="16" /></span>
+                    <h3>4. Salud ocupacional</h3>
+                </header>
+                <dl class="final-stage-dl">
+                    <div>
+                        <dt>Aptitud</dt>
+                        <dd>{{ item.fitness?.conclusion || 'Sin conclusión' }}</dd>
+                    </div>
+                    <div>
+                        <dt>Apartados</dt>
+                        <dd>{{ item.medicalSections.length || 4 }} / 4</dd>
+                    </div>
+                    @if (item.fitness?.note) {
+                    <div>
+                        <dt>Observación</dt>
+                        <dd>{{ item.fitness?.note }}</dd>
+                    </div>
+                    }
+                </dl>
+            </section>
+        </div>
+        }
+
+        <div class="summary-modal-footer">
+            <button type="button" class="btn btn-primary" (click)="selectedSummary = null">Cerrar</button>
+        </div>
+    </div>
+</app-modal>
+}

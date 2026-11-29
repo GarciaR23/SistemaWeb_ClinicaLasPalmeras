@@ -36,4 +36,23 @@
 .avatar-tooltip strong { font-size: 12px; }
 .avatar-tooltip span, .avatar-tooltip small { color: #64748b; font-size: 10px; }
 .avatar-photo:hover .avatar-tooltip, .avatar-photo:focus-visible .avatar-tooltip { opacity: 1; transform: translate(0, -50%); }
+:host(.avatar-postulante--large) .avatar-tooltip {
+  left: 50%;
+  top: calc(100% + 10px);
+  text-align: left;
+  transform: translate(-50%, 6px);
+}
+:host(.avatar-postulante--large) .avatar-tooltip::after {
+  top: auto;
+  bottom: 100%;
+  right: auto;
+  left: 50%;
+  border-color: transparent;
+  border-bottom-color: #fff;
+  transform: translateX(-50%);
+}
+:host(.avatar-postulante--large) .avatar-photo:hover .avatar-tooltip,
+:host(.avatar-postulante--large) .avatar-photo:focus-visible .avatar-tooltip {
+  transform: translate(-50%, 0);
+}
 @media (prefers-reduced-motion: reduce) { .avatar-tooltip { transition: none; } }

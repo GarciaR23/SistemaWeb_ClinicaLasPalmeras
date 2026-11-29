@@ -10,87 +10,425 @@
     <p class="feedback error" role="alert">{{ error }}</p>
   }
 
-  @if (notice) {
-    <div class="feedback success" role="status">
-      <app-icon name="check" [size]="19" />
-      <span>{{ notice }}</span>
-    </div>
-  }
-
   @if (loading) {
     <p class="tarjeta empty" role="status">Cargando resultados…</p>
   } @else {
-    <section class="perfiles" aria-label="Resultados de aptitud ocupacional">
-      @for (fila of servicio.resultados(); track fila.applicationId) {
-        <article
-          class="tarjeta perfil"
-          [attr.data-tono]="tono(fila.conclusion)"
-          [style.--i]="$index"
-        >
-          <header class="perfil__cabecera">
-            <span class="avatar" aria-hidden="true">
-              {{ iniciales(fila.nombre) }}
+    <div class="barra-busqueda" role="search" aria-label="Buscar resultados">
+      <label class="buscador" for="buscar-aptitud">
+        <app-icon name="search" [size]="18" />
+        <input
+          id="buscar-aptitud"
+          type="search"
+          [(ngModel)]="busqueda"
+          (ngModelChange)="resetPages()"
+          placeholder="Buscar por nombre, puesto, sede o conclusión…"
+          autocomplete="off"
+        />
+      </label>
+
+      <button
+        type="button"
+        class="btn-filtros"
+        [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
+        [attr.aria-expanded]="filtrosAbiertos"
+        (click)="filtrosAbiertos = true"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="7" y1="12" x2="17" y2="12" />
+          <line x1="10" y1="18" x2="14" y2="18" />
+        </svg>
+        <span>Filtros</span>
+        @if (filtrosActivosCount > 0) {
+          <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
+        }
+      </button>
+
+      @if (hayFiltros) {
+        <button type="button" class="btn btn-limpiar" (click)="limpiarFiltros()">
+          Limpiar filtros
+        </button>
+      }
+    </div>
+
+    <div class="resultados-stack">
+      <section class="tarjeta tabla-card tabla-card--pendientes" aria-labelledby="titulo-pendientes">
+        <header class="tabla-card__header">
+          <div class="tabla-card__title-group">
+            <span class="tabla-card__icon tabla-card__icon--blue" aria-hidden="true">
+              <app-icon name="clock" [size]="18" />
             </span>
-
-            <div class="perfil__persona">
-              <strong>{{ fila.nombre }}</strong>
-              <small>{{ fila.puesto }}</small>
-            </div>
-          </header>
-
-          <dl class="perfil__datos">
             <div>
-              <dt>Fecha</dt>
-              <dd>{{ fecha(fila) }}</dd>
+              <h2 id="titulo-pendientes">Pendientes por registrar</h2>
+              <p>Evaluaciones con cita médica que aún no tienen conclusión</p>
             </div>
-
-            <div>
-              <dt>Sede</dt>
-              <dd>{{ fila.sede }}</dd>
-            </div>
-          </dl>
-
-          <div class="perfil__conclusion">
-            <span class="perfil__etiqueta">Conclusión</span>
-
-            <span class="etiqueta" [attr.data-tono]="tono(fila.conclusion)">
-              {{ fila.conclusion ?? 'Pendiente' }}
-            </span>
           </div>
+          <span class="tabla-card__count tabla-card__count--blue">{{ pendientesFiltradas.length }} registro(s)</span>
+        </header>
 
-          @if (fila.conclusion) {
-            <button type="button" class="btn" disabled>
-              <app-icon name="check" [size]="16" />
-              Registrado
-            </button>
-          } @else if (fila.puedeRegistrar) {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Evaluaciones pendientes por registrar">
+          <table class="resultados-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Postulante</th>
+                <th scope="col">Puesto</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Sede</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (fila of pagedPendientes; track fila.applicationId) {
+                <tr [style.--row-i]="$index">
+                  <td>
+                    <div class="persona-celda">
+                      <app-avatar-postulante
+                        [id]="fila.applicationId"
+                        [nombre]="fila.nombre"
+                        [puesto]="fila.puesto"
+                        size="small"
+                      />
+                      <strong>{{ fila.nombre }}</strong>
+                    </div>
+                  </td>
+                  <td class="celda-centro">{{ fila.puesto }}</td>
+                  <td class="celda-centro">
+                    <span class="fecha-pill">{{ fecha(fila) }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="sede-pill">Sede {{ fila.sede }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="etiqueta" data-tono="ambar">Pendiente</span>
+                  </td>
+                  <td class="celda-centro">
+                    @if (fila.puedeRegistrar) {
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        [attr.aria-label]="'Registrar aptitud de ' + fila.nombre"
+                        (click)="abrir(fila)"
+                      >
+                        Registrar
+                      </button>
+                    } @else {
+                      <span class="estado-programado">Programado</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="tabla-vacia">
+                    {{ hayFiltros ? 'No hay evaluaciones pendientes con esos filtros.' : 'No hay evaluaciones pendientes por registrar.' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalPagesPendientes > 1) {
+          <nav class="carousel-pager" aria-label="Paginación de evaluaciones pendientes">
             <button
               type="button"
-              class="btn btn-primary"
-              [attr.aria-label]="'Registrar aptitud de ' + fila.nombre"
-              (click)="abrir(fila)"
+              class="carousel-btn"
+              [disabled]="currentPagePendientes <= 1"
+              (click)="prevPendientes()"
             >
-              Registrar
+              ‹ Anterior
             </button>
-          } @else {
-            <button type="button" class="btn" disabled>Programado</button>
-          }
-        </article>
-      } @empty {
-        <div class="tarjeta vacio">
-          <span class="vacio__icono" aria-hidden="true">
-            <app-icon name="medical" [size]="22" />
-          </span>
 
-          <p class="vacio__titulo">Aún no hay evaluaciones</p>
-          <p class="vacio__descripcion">
-            Aquí aparecerán las evaluaciones programadas y los resultados registrados.
-          </p>
+            <div class="carousel-dots" role="group" aria-label="Páginas de pendientes">
+              @for (p of pageNumbersPendientes; track p) {
+                <button
+                  type="button"
+                  class="carousel-dot"
+                  [class.is-active]="p === currentPagePendientes"
+                  [attr.aria-current]="p === currentPagePendientes ? 'page' : null"
+                  (click)="goToPendientes(p)"
+                >
+                  {{ p }}
+                </button>
+              }
+            </div>
+
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPagePendientes >= totalPagesPendientes"
+              (click)="nextPendientes()"
+            >
+              Siguiente ›
+            </button>
+          </nav>
+        }
+      </section>
+
+      <section class="tarjeta tabla-card" aria-labelledby="titulo-registrados">
+        <header class="tabla-card__header">
+          <div class="tabla-card__title-group">
+            <span class="tabla-card__icon" aria-hidden="true">
+              <app-icon name="medical" [size]="18" />
+            </span>
+            <div>
+              <h2 id="titulo-registrados">Resultados registrados</h2>
+              <p>Conclusiones ocupacionales ya enviadas a RR. HH.</p>
+            </div>
+          </div>
+          <span class="tabla-card__count">{{ registradosFiltradas.length }} registro(s)</span>
+        </header>
+
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Resultados de aptitud registrados">
+          <table class="resultados-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Postulante</th>
+                <th scope="col">Puesto</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Sede</th>
+                <th scope="col">Conclusión</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (fila of pagedRegistrados; track fila.applicationId) {
+                <tr [style.--row-i]="$index">
+                  <td>
+                    <div class="persona-celda">
+                      <app-avatar-postulante
+                        [id]="fila.applicationId"
+                        [nombre]="fila.nombre"
+                        [puesto]="fila.puesto"
+                        size="small"
+                      />
+                      <strong>{{ fila.nombre }}</strong>
+                    </div>
+                  </td>
+                  <td class="celda-centro">{{ fila.puesto }}</td>
+                  <td class="celda-centro">
+                    <span class="fecha-pill">{{ fecha(fila) }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="sede-pill">Sede {{ fila.sede }}</span>
+                  </td>
+                  <td class="celda-centro">
+                    <span class="etiqueta" [attr.data-tono]="tono(fila.conclusion)">
+                      {{ fila.conclusion }}
+                    </span>
+                  </td>
+                  <td class="celda-centro">
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [attr.aria-label]="'Ver resumen de ' + fila.nombre"
+                      (click)="verDetalle(fila)"
+                    >
+                      Ver resumen
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="tabla-vacia">
+                    {{ hayFiltros ? 'No hay resultados registrados con esos filtros.' : 'Aún no hay resultados registrados.' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
-      }
-    </section>
+
+        @if (totalPagesRegistrados > 1) {
+          <nav class="carousel-pager" aria-label="Paginación de resultados registrados">
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPageRegistrados <= 1"
+              (click)="prevRegistrados()"
+            >
+              ‹ Anterior
+            </button>
+
+            <div class="carousel-dots" role="group" aria-label="Páginas de registrados">
+              @for (p of pageNumbersRegistrados; track p) {
+                <button
+                  type="button"
+                  class="carousel-dot"
+                  [class.is-active]="p === currentPageRegistrados"
+                  [attr.aria-current]="p === currentPageRegistrados ? 'page' : null"
+                  (click)="goToRegistrados(p)"
+                >
+                  {{ p }}
+                </button>
+              }
+            </div>
+
+            <button
+              type="button"
+              class="carousel-btn"
+              [disabled]="currentPageRegistrados >= totalPagesRegistrados"
+              (click)="nextRegistrados()"
+            >
+              Siguiente ›
+            </button>
+          </nav>
+        }
+      </section>
+    </div>
   }
 </div>
+
+@if (filtrosAbiertos) {
+  <div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
+    <aside
+      class="offcanvas-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Filtros de resultados de aptitud"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="offcanvas-header">
+        <div>
+          <span class="offcanvas-eyebrow">Refinar búsqueda</span>
+          <h2>Filtros de aptitud</h2>
+        </div>
+
+        <button
+          type="button"
+          class="offcanvas-close"
+          aria-label="Cerrar filtros"
+          (click)="filtrosAbiertos = false"
+        >
+          <app-icon name="close" [size]="18" />
+        </button>
+      </header>
+
+      <div class="offcanvas-body">
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-apt-conclusion">Conclusión</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-apt-conclusion"
+              class="offcanvas-select"
+              [(ngModel)]="conclusionFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todas">Todas las conclusiones</option>
+              @for (c of conclusiones; track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+              <option value="Pendiente">Pendiente</option>
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-apt-sede">Sede</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-apt-sede"
+              class="offcanvas-select"
+              [(ngModel)]="sedeFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todas">Todas las sedes</option>
+              @for (sede of sedesFiltro; track sede) {
+                <option [value]="sede">{{ sede }}</option>
+              }
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="offcanvas-group">
+          <label class="offcanvas-label" for="offcanvas-apt-puesto">Puesto</label>
+          <div class="select-wrap">
+            <select
+              id="offcanvas-apt-puesto"
+              class="offcanvas-select"
+              [(ngModel)]="puestoFiltro"
+              (ngModelChange)="resetPages()"
+            >
+              <option value="todos">Todos los puestos</option>
+              @for (puesto of puestos; track puesto) {
+                <option [value]="puesto">{{ puesto }}</option>
+              }
+            </select>
+            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <footer class="offcanvas-footer">
+        <button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button>
+        <button type="button" class="btn btn-primary" (click)="filtrosAbiertos = false">
+          Ver {{ filtradas.length }} {{ filtradas.length === 1 ? 'resultado' : 'resultados' }}
+        </button>
+      </footer>
+    </aside>
+  </div>
+}
+
+@if (detalle; as item) {
+  <app-modal [title]="'Resumen ocupacional · ' + item.nombre" [wide]="true" (close)="cerrarDetalle()">
+    <div class="resumen-modal">
+      <div class="candidate-summary resumen-modal__hero">
+        <app-avatar-postulante
+          [id]="item.applicationId"
+          [nombre]="item.nombre"
+          [puesto]="item.puesto"
+        />
+
+        <div>
+          <strong>{{ item.nombre }}</strong>
+          <small>{{ item.puesto }} · {{ fecha(item) }} · Sede {{ item.sede }}</small>
+        </div>
+
+        <span class="etiqueta" [attr.data-tono]="tono(item.conclusion)">
+          {{ item.conclusion }}
+        </span>
+      </div>
+
+      @if (item.observacion) {
+        <div class="resumen-modal__nota">
+          <span>Observación administrativa</span>
+          <p>{{ item.observacion }}</p>
+        </div>
+      }
+
+      <div class="resumen-apartados">
+        @for (ap of detalleApartados; track ap.id) {
+          <article class="resumen-apartado">
+            <div class="resumen-apartado__head">
+              <strong>{{ ap.titulo }}</strong>
+              <span class="apartado-chip" [class.apartado-chip--ok]="!!ap.archivo">
+                {{ ap.archivo ? 'PDF adjunto' : 'Sin archivo' }}
+              </span>
+            </div>
+            @if (ap.archivo) {
+              <small class="resumen-apartado__file">{{ ap.archivo.name }}</small>
+            }
+            @if (ap.comentario) {
+              <p class="resumen-apartado__comment">{{ ap.comentario }}</p>
+            }
+          </article>
+        }
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" (click)="cerrarDetalle()">Cerrar</button>
+      </div>
+    </div>
+  </app-modal>
+}
 
 @if (seleccion) {
   <app-modal title="Registrar resultado de aptitud" (close)="cerrar()">
@@ -100,9 +438,11 @@
       }
 
       <div class="candidate-summary">
-        <span class="avatar" aria-hidden="true">
-          {{ iniciales(seleccion.nombre) }}
-        </span>
+        <app-avatar-postulante
+          [id]="seleccion.applicationId"
+          [nombre]="seleccion.nombre"
+          [puesto]="seleccion.puesto"
+        />
 
         <div>
           <strong>{{ seleccion.nombre }}</strong>

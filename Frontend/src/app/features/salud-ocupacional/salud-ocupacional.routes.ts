@@ -41,4 +41,9 @@ export const RUTAS: Routes = [
         (m) => m.Configuracion,
       ),
   },
+  {
+    path: 'ayuda',
+    loadComponent: () =>
+      import('./pages/ayuda/ayuda').then((m) => m.AyudaSaludOcupacional),
+  },
 ];

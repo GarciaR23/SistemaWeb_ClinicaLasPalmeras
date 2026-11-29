@@ -1,0 +1,567 @@
+<div class="pagina">
+  <p class="pagina__eyebrow">Perfil del postulante</p>
+  <div class="encabezado">
+    <h1 class="pagina__titulo">Información personal</h1>
+    @if (!editando() && estaCompleto()) {
+      <div class="encabezado__acciones">
+        <button type="button" class="boton" (click)="abrirSolicitudEdicion()">
+          <app-icono nombre="documento" [tamano]="16" />
+          <span>Solicitar edición de datos</span>
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (exito()) {
+    <div class="alerta alerta--exito" role="status">
+      <app-icono nombre="check" [tamano]="18" />
+      <span>{{ exito() }}</span>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alerta alerta--error" role="alert">
+      <app-icono nombre="cruz" [tamano]="18" />
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  @if (editando()) {
+    <form #perfilForm="ngForm" class="tarjeta formulario-perfil" (ngSubmit)="guardarPerfil(perfilForm)" novalidate>
+      <p class="formulario-perfil__intro">
+        Completa tus datos personales y adjunta tu CV en formato PDF. Esta información se precargará cuando postules a una vacante.
+      </p>
+
+      <div class="foto-fila">
+        @if (borrador.photoUrl) {
+          <img [src]="borrador.photoUrl" alt="Foto de perfil" class="foto-preview" />
+        } @else {
+          <span class="foto-avatar" aria-hidden="true">{{ inicialesPerfil }}</span>
+        }
+        <div class="foto-fila__controles">
+          <strong>Foto de perfil (opcional)</strong>
+          <small>Formato JPG o PNG</small>
+          <label class="boton boton--sm">
+            <span>{{ borrador.photoUrl ? 'Cambiar foto' : 'Subir foto' }}</span>
+            <input type="file" accept="image/*" hidden (change)="alSeleccionarFoto($event)" />
+          </label>
+        </div>
+      </div>
+
+      <div class="formulario-perfil__grid">
+        <label class="campo">
+          Nombre completo *
+          <input
+            name="nombre"
+            [(ngModel)]="borrador.nombre"
+            required
+            minlength="3"
+            pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+( [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"
+            autocomplete="name"
+            (keydown)="onNameKeydown($event)"
+            (input)="onNameInput($event)"
+          />
+        </label>
+
+        <label class="campo">
+          Correo electrónico *
+          <input
+            name="correo"
+            type="email"
+            [(ngModel)]="borrador.correo"
+            required
+            email
+            autocomplete="email"
+            (keydown)="onNoSpaceTabKeydown($event)"
+            (input)="onNoSpaceInput($event, 'correo')"
+          />
+        </label>
+
+        <label class="campo">
+          DNI *
+          <input
+            name="dni"
+            [(ngModel)]="borrador.dni"
+            required
+            pattern="[0-9]{8}"
+            maxlength="8"
+            inputmode="numeric"
+            placeholder="8 dígitos"
+            (keydown)="onNumericKeydown($event)"
+            (input)="onNumericInput($event, 'dni', 8)"
+          />
+        </label>
+
+        <label class="campo">
+          Teléfono *
+          <input
+            name="telefono"
+            type="tel"
+            [(ngModel)]="borrador.telefono"
+            required
+            pattern="[0-9]{9}"
+            maxlength="9"
+            inputmode="numeric"
+            placeholder="9 dígitos"
+            (keydown)="onNumericKeydown($event, true)"
+            (input)="onNumericInput($event, 'telefono', 9)"
+          />
+        </label>
+
+        <label class="campo">
+          Experiencia *
+          <select name="experiencia" [(ngModel)]="borrador.experiencia" required>
+            @for (rango of experienceRanges; track rango) {
+              <option [value]="rango">{{ rango }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="campo">
+          Ubicación
+          <input
+            name="ubicacion"
+            [(ngModel)]="borrador.ubicacion"
+            placeholder="Ej. Miraflores"
+            autocomplete="address-level2"
+            (keydown)="onNoSpaceTabKeydown($event)"
+            (input)="onNoSpaceInput($event, 'ubicacion')"
+          />
+        </label>
+
+        <label class="campo">
+          Estudios *
+          <select name="estudios" [(ngModel)]="borrador.estudios" required>
+            @for (nivel of studyLevels; track nivel) {
+              <option [value]="nivel">{{ nivel }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="campo">
+          Pretensión salarial (S/) *
+          <input
+            name="pretensionSalarial"
+            [(ngModel)]="borrador.pretensionSalarial"
+            required
+            pattern="[0-9]{3,6}"
+            maxlength="6"
+            inputmode="numeric"
+            placeholder="Ej. 2500"
+            (keydown)="onNumericKeydown($event, true)"
+            (input)="onNumericInput($event, 'pretensionSalarial', 6)"
+          />
+        </label>
+
+        <label class="campo">
+          Disponibilidad *
+          <select name="disponibilidad" [(ngModel)]="borrador.disponibilidad" required>
+            @for (opcion of availabilityOptions; track opcion) {
+              <option [value]="opcion">{{ opcion }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="cv-box">
+        <div class="cv-box__info">
+          <strong>Curriculum Vitae (PDF) *</strong>
+          <small>{{ borrador.cv ? borrador.cv.name : 'Aún no adjuntaste tu CV en PDF' }}</small>
+        </div>
+        <label class="boton">
+          <app-icono nombre="documento" [tamano]="16" />
+          <span>{{ borrador.cv ? 'Cambiar CV (PDF)' : 'Adjuntar CV (PDF)' }}</span>
+          <input type="file" accept="application/pdf,.pdf" hidden (change)="alSeleccionarCv($event)" />
+        </label>
+      </div>
+
+      <div class="formulario-perfil__acciones">
+        @if (estaCompleto()) {
+          <button type="button" class="boton" (click)="cancelarEdicion()">Cancelar</button>
+        }
+        <button type="submit" class="boton boton--primario">
+          Guardar información
+        </button>
+      </div>
+    </form>
+  } @else {
+    <div class="perfil-stack">
+      <article class="tarjeta perfil-card">
+        <header class="perfil-card__top">
+          @if (perfil().photoUrl) {
+            <img [src]="perfil().photoUrl" [alt]="perfil().nombre" class="perfil-card__foto" />
+          } @else {
+            <span class="perfil-card__avatar" aria-hidden="true">{{ inicialesPerfil }}</span>
+          }
+          <div class="perfil-card__identidad">
+            <h2>{{ perfil().nombre }}</h2>
+            <p>{{ perfil().correo }}</p>
+          </div>
+          <span class="badge-listo">
+            <app-icono nombre="check" [tamano]="13" />
+            Registrado
+          </span>
+        </header>
+
+        <div class="perfil-card__grupos">
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="documento" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>DNI</small>
+              <strong [title]="perfil().dni">{{ perfil().dni }}</strong>
+            </div>
+          </div>
+
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="telefono" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>Teléfono</small>
+              <strong [title]="perfil().telefono">{{ perfil().telefono }}</strong>
+            </div>
+          </div>
+
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="maletin" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>Experiencia</small>
+              <strong [title]="perfil().experiencia || 'Sin especificar'">
+                {{ perfil().experiencia || 'Sin especificar' }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="ubicacion" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>Ubicación</small>
+              <strong [title]="perfil().ubicacion || 'Sin especificar'">
+                {{ perfil().ubicacion || 'Sin especificar' }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="documento" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>Estudios</small>
+              <strong [title]="perfil().estudios || 'Sin especificar'">
+                {{ perfil().estudios || 'Sin especificar' }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="maletin" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>Pretensión salarial</small>
+              <strong [title]="perfil().pretensionSalarial ? 'S/ ' + perfil().pretensionSalarial : 'Sin especificar'">
+                {{ perfil().pretensionSalarial ? 'S/ ' + perfil().pretensionSalarial : 'Sin especificar' }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="perfil-grupo">
+            <span class="perfil-grupo__icono"><app-icono nombre="reloj" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>Disponibilidad</small>
+              <strong [title]="perfil().disponibilidad || 'Sin especificar'">
+                {{ perfil().disponibilidad || 'Sin especificar' }}
+              </strong>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="perfil-grupo perfil-grupo--cv perfil-grupo--clickable"
+            [disabled]="!perfil().cv"
+            (click)="cvVisible.set(true)"
+          >
+            <span class="perfil-grupo__icono"><app-icono nombre="documento" [tamano]="17" /></span>
+            <div class="perfil-grupo__linea">
+              <small>CV adjunto (PDF)</small>
+              <strong [title]="perfil().cv?.name || 'No adjuntado'">
+                {{ perfil().cv?.name || 'No adjuntado' }}
+              </strong>
+            </div>
+            @if (perfil().cv) {
+              <span class="perfil-grupo__ver">Ver PDF</span>
+            }
+          </button>
+        </div>
+
+        @if (tieneSolicitudPendiente()) {
+          <div class="solicitud-pendiente" role="status">
+            <app-icono nombre="documento" [tamano]="16" />
+            <span>
+              Tienes una solicitud de actualización de datos <strong>pendiente de revisión</strong>. Los cambios se aplicarán una vez aprobados.
+            </span>
+          </div>
+        }
+
+        <div class="resumen-perfil__pie">
+          <a class="boton boton--primario" routerLink="/postulante/vacantes">
+            Explorar vacantes disponibles
+          </a>
+        </div>
+      </article>
+
+      <div class="perfil-inferior" [class.perfil-inferior--solo]="!postulacionesConDocumentos().length">
+        <article class="tarjeta mapa-card">
+          <header class="mapa-card__cabecera">
+            <div>
+              <h3>Ubicación registrada</h3>
+              <small>{{ perfil().ubicacion || 'Lima, Perú' }}</small>
+            </div>
+            <button type="button" class="boton boton--sm" (click)="mapaAmpliado.set(true)">
+              <app-icono nombre="ubicacion" [tamano]="15" />
+              <span>Ampliar</span>
+            </button>
+          </header>
+
+          <iframe
+            class="mapa-card__frame"
+            [src]="mapEmbedUrl()"
+            title="Mapa de ubicación del postulante"
+            loading="lazy"
+          ></iframe>
+
+          <a
+            class="mapa-card__enlace"
+            [href]="googleMapsExternalUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abrir en Google Maps →
+          </a>
+        </article>
+
+        @for (post of postulacionesConDocumentos(); track post.id) {
+          <section class="tarjeta docs-solicitados" aria-label="Documentos adicionales solicitados">
+            <header class="postulacion-card__cabecera">
+              <div>
+                <h3>Documentos adicionales</h3>
+                <small>{{ post.role }}</small>
+              </div>
+            </header>
+
+            @if (errorDoc()) {
+              <div class="alerta alerta--error" role="alert">
+                <app-icono nombre="cruz" [tamano]="18" />
+                <span>{{ errorDoc() }}</span>
+              </div>
+            }
+
+            @if (post.requestedDocuments?.length) {
+              <ul class="docs-lista">
+                @for (doc of post.requestedDocuments!; track doc.id) {
+                  @let archivos = archivosDocumento(doc);
+                  <li class="doc-item">
+                    <div class="doc-item__top">
+                      <div class="doc-item__info">
+                        <strong>{{ doc.requirement }}</strong>
+                        <small>
+                          Estado: {{ doc.status }} · {{ archivos.length }}/2 archivos
+                          @if (doc.rejectionReason) {
+                            · Motivo: {{ doc.rejectionReason }}
+                          }
+                        </small>
+                      </div>
+
+                      <div class="doc-item__acciones">
+                        @if (doc.status === 'Aceptado') {
+                          <span class="doc-ok">
+                            <app-icono nombre="check" [tamano]="15" />
+                            Aceptado
+                          </span>
+                        } @else if (archivos.length < 2) {
+                          <label class="boton boton--primario boton--sm">
+                            <app-icono nombre="documento" [tamano]="15" />
+                            <span>
+                              {{
+                                doc.status === 'Rechazado'
+                                  ? 'Volver a adjuntar'
+                                  : archivos.length === 1
+                                    ? 'Agregar otro PDF'
+                                    : 'Adjuntar PDF'
+                              }}
+                            </span>
+                            <input
+                              type="file"
+                              accept="application/pdf,.pdf"
+                              hidden
+                              (change)="adjuntarDocumento(post.id, doc, $event)"
+                            />
+                          </label>
+                        } @else {
+                          <span class="doc-revision">Límite 2/2 archivos</span>
+                        }
+                      </div>
+                    </div>
+
+                    @if (archivos.length) {
+                      <ul class="doc-archivos-lista">
+                        @for (archivo of archivos; track $index) {
+                          <li class="doc-archivo-chip">
+                            <span class="doc-archivo-chip__nombre" [title]="archivo.name">
+                              <app-icono nombre="documento" [tamano]="14" />
+                              {{ archivo.name }}
+                            </span>
+                            @if (doc.status !== 'Aceptado') {
+                              <button
+                                type="button"
+                                class="doc-archivo-chip__eliminar"
+                                aria-label="Eliminar archivo {{ archivo.name }}"
+                                title="Eliminar archivo"
+                                (click)="eliminarArchivoDocumento(post.id, doc, $index)"
+                              >
+                                <app-icono nombre="cerrar" [tamano]="13" />
+                                Eliminar
+                              </button>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="nota-estado">
+                RR. HH. aún no ha solicitado documentos adicionales para esta vacante.
+              </p>
+            }
+
+            <p class="docs-ayuda">
+              <app-icono nombre="documento" [tamano]="15" />
+              <span>Adjunta cada requisito en formato PDF (hasta 2 archivos por ítem). Si te equivocas, puedes eliminarlo y volver a subirlo antes de su validación.</span>
+            </p>
+
+            @if (post.requestedDocuments?.length) {
+              <div class="docs-acciones">
+                @if (post.documentsSubmitted) {
+                  <span class="docs-enviado-tag">
+                    <app-icono nombre="check" [tamano]="15" />
+                    Documentos enviados a RR. HH.
+                  </span>
+                }
+                <button
+                  type="button"
+                  class="boton boton--primario"
+                  [disabled]="!tieneDocumentosAdjuntos(post.requestedDocuments) || post.documentsSubmitted"
+                  (click)="enviarDocumentos(post.id)"
+                >
+                  <app-icono nombre="check" [tamano]="16" />
+                  <span>{{ post.documentsSubmitted ? 'Documentos enviados' : 'Enviar documentos' }}</span>
+                </button>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  }
+</div>
+
+@if (cvVisible() && perfil().cv; as cv) {
+  <app-modal [title]="cv.name" [wide]="true" (close)="cvVisible.set(false)">
+    <div class="mapa-modal">
+      @if (cvEmbedUrl(); as cvUrl) {
+        <iframe
+          class="cv-modal__frame"
+          [src]="cvUrl"
+          title="Vista previa del CV adjunto"
+        ></iframe>
+      }
+      <div class="solicitud-modal__acciones">
+        <button type="button" class="boton" (click)="cvVisible.set(false)">Cerrar</button>
+        <a class="boton boton--primario" [href]="cv.url" [download]="cv.name">
+          Descargar PDF
+        </a>
+      </div>
+    </div>
+  </app-modal>
+}
+
+@if (mapaAmpliado()) {
+  <app-modal [title]="'Ubicación · ' + (perfil().ubicacion || 'Lima, Perú')" [wide]="true" (close)="mapaAmpliado.set(false)">
+    <div class="mapa-modal">
+      <iframe
+        class="mapa-modal__frame"
+        [src]="mapEmbedUrl()"
+        title="Mapa de ubicación del postulante ampliado"
+        loading="lazy"
+      ></iframe>
+      <div class="solicitud-modal__acciones">
+        <button type="button" class="boton" (click)="mapaAmpliado.set(false)">Cerrar</button>
+        <a class="boton boton--primario" [href]="googleMapsExternalUrl" target="_blank" rel="noopener noreferrer">
+          Abrir en Google Maps
+        </a>
+      </div>
+    </div>
+  </app-modal>
+}
+
+@if (modalSolicitud()) {
+  <app-modal
+    [title]="modalSolicitud() === 'seleccion' ? 'Solicitar edición de información personal' : 'Confirmar solicitud de actualización'"
+    (close)="cerrarSolicitudEdicion()"
+  >
+    @if (modalSolicitud() === 'seleccion') {
+      <div class="solicitud-modal">
+        <p class="solicitud-modal__texto">
+          Selecciona el campo o los campos que deseas actualizar. Tu solicitud será revisada antes de aplicar los cambios.
+        </p>
+
+        <div class="campos-checklist">
+          @for (campo of camposEditables; track campo) {
+            <label class="campo-check">
+              <input type="checkbox" [(ngModel)]="camposSeleccionados[campo]" />
+              <span>{{ campo }}</span>
+            </label>
+          }
+        </div>
+
+        <label class="campo">
+          Detalle o motivo de la actualización (opcional)
+          <textarea
+            rows="2"
+            [(ngModel)]="detalleSolicitud"
+            placeholder="Indica brevemente qué dato necesitas corregir o actualizar"
+          ></textarea>
+        </label>
+
+        <div class="solicitud-modal__acciones">
+          <button type="button" class="boton" (click)="cerrarSolicitudEdicion()">Cancelar</button>
+          <button
+            type="button"
+            class="boton boton--primario"
+            [disabled]="!listaCamposSeleccionados.length"
+            (click)="pasarAConfirmacionSolicitud()"
+          >
+            Continuar
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="solicitud-modal">
+        <p class="solicitud-modal__texto">
+          Confirma el envío de tu solicitud para actualizar los siguientes campos:
+        </p>
+        <ul class="resumen-campos">
+          @for (campo of listaCamposSeleccionados; track campo) {
+            <li>{{ campo }}</li>
+          }
+        </ul>
+        @if (detalleSolicitud.trim()) {
+          <p class="solicitud-modal__nota">Detalle: {{ detalleSolicitud }}</p>
+        }
+        <div class="solicitud-modal__acciones">
+          <button type="button" class="boton" (click)="modalSolicitud.set('seleccion')">Volver</button>
+          <button type="button" class="boton boton--primario" (click)="confirmarSolicitudEdicion()">
+            Enviar solicitud
+          </button>
+        </div>
+      </div>
+    }
+  </app-modal>
+}

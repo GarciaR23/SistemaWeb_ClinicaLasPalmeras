@@ -227,6 +227,8 @@ body {
 
 .app-shell.high-contrast .modal,
 .app-shell.high-contrast .card,
+.app-shell.high-contrast .tarjeta,
+.app-shell.high-contrast .result-count,
 .app-shell.high-contrast .dashboard-card,
 .app-shell.high-contrast .header-panel,
 .app-shell.high-contrast section[class],
@@ -310,6 +312,14 @@ body {
   .settings-card,
   .personal-card,
   .profile-card,
+  .tarjeta,
+  .user-card,
+  .audit-stat-card,
+  .audit-toolbar,
+  .evento-card,
+  .notice-card,
+  .linea,
+  .photo-picker-row,
   .help-hero,
   .help-section,
   .help-card,
@@ -329,16 +339,40 @@ body {
   .profile-status-box,
   .profile-avatar,
   .help-hero-icon,
-  .question-count
+  .question-count,
+  .result-count,
+  .evento-hora,
+  .chart-tabs,
+  .selection-item,
+  .bar-track,
+  .column-track
 ) {
   background: #182d42 !important;
   border-color: #355069 !important;
   color: #e8f1f7 !important;
 }
 
+.app-shell.theme-dark .result-count strong,
+.app-shell.theme-dark .user-card__titles strong,
+.app-shell.theme-dark .user-card__access,
+.app-shell.theme-dark .audit-stat-card strong,
+.app-shell.theme-dark .panel__titulo,
+.app-shell.theme-dark .resumen__valor,
+.app-shell.theme-dark .lista__texto strong,
+.app-shell.theme-dark .chart-tabs button.is-active {
+  color: #ffffff !important;
+}
+
+.app-shell.theme-dark .chart-tabs button.is-active,
+.app-shell.theme-dark .selection-item.is-selected {
+  background: #23415e !important;
+  border-color: #4f7394 !important;
+}
+
 .app-shell.theme-dark :is(
   .search-control,
   .search-input-wrap input,
+  .audit-search input,
   .field input,
   .field select,
   .field textarea,
@@ -404,7 +438,9 @@ body {
 }
 
 .app-shell.theme-dark :is(
+  .btn:not(.btn-primary):not(.btn-danger),
   .btn-secondary,
+  .btn-limpiar,
   .btn-profile,
   .clear-button,
   .quick-action-btn,
@@ -513,6 +549,15 @@ body {
   .settings-card,
   .personal-card,
   .profile-card,
+  .tarjeta,
+  .user-card,
+  .result-count,
+  .audit-stat-card,
+  .audit-toolbar,
+  .evento-card,
+  .evento-hora,
+  .notice-card,
+  .linea,
   .help-page,
   .help-hero,
   .help-hero-icon,
@@ -602,4 +647,830 @@ body {
   app-icon
 ) {
   color: #ffffff !important;
+}
+
+/* Modo oscuro para el portal del Postulante */
+.app-shell.theme-dark .pagina {
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark :is(
+  .pagina__titulo,
+  .seccion-titulo,
+  .perfil-card__identidad h2,
+  .ubicacion-card__cabecera h2,
+  .ayuda-card__texto h3,
+  .entrevista__titulos h2,
+  .evaluacion__titulos h2,
+  .vacante__titulo,
+  .detalle-vacante__titulo span
+) {
+  color: #f1f5f9 !important;
+}
+
+.app-shell.theme-dark :is(
+  .pagina__eyebrow,
+  .perfil-card__identidad p,
+  .ubicacion-card__cabecera p,
+  .ayuda-card__texto p,
+  .entrevista__rec-inline,
+  .confirm-intro,
+  .mapa-modal__dir,
+  .dato-chip small,
+  .perfil-grupo__linea small,
+  .confirm-item small
+) {
+  color: #94a3b8 !important;
+}
+
+.app-shell.theme-dark :is(
+  .perfil-grupo,
+  .cv-box,
+  .campo-check,
+  .entrevista__datos-fila,
+  .evaluacion__datos,
+  .ubicacion-card__placeholder,
+  .confirm-item,
+  .detalle-vacante__meta,
+  .detalle-vacante__contenido section,
+  .doc-item,
+  .lista__item,
+  .estado
+) {
+  background: #0f1f2e !important;
+  border-color: #2b4054 !important;
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark :is(
+  .perfil-grupo__linea strong,
+  .dato-chip strong,
+  .confirm-item strong,
+  .doc-item__info strong
+) {
+  color: #f1f5f9 !important;
+}
+
+.app-shell.theme-dark .buscador,
+.app-shell.theme-dark .campo input,
+.app-shell.theme-dark .campo select,
+.app-shell.theme-dark .campo textarea {
+  background: #0f1f2e !important;
+  border-color: #2f465c !important;
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark .buscador input {
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark .vacante,
+.app-shell.theme-dark .vacante__cuerpo {
+  background: #142637 !important;
+  border-color: #2b4054 !important;
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark .vacante__ubicacion-btn {
+  color: #7dd3fc !important;
+
+  &:hover {
+    background: #182d42 !important;
+  }
+}
+
+.app-shell.theme-dark .vacante__modalidad {
+  background: #182d42 !important;
+  color: #7dd3fc !important;
+  border-color: #2b4054 !important;
+}
+
+.app-shell.theme-dark .vacante__meta,
+.app-shell.theme-dark .vacante__resumen {
+  color: #94a3b8 !important;
+}
+
+.app-shell.theme-dark .offcanvas-panel,
+.app-shell.theme-dark .offcanvas-body {
+  background: #142637 !important;
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark .offcanvas-footer {
+  background: #0f1f2e !important;
+  border-color: #2b4054 !important;
+}
+
+.app-shell.theme-dark .offcanvas-label {
+  color: #cbd5e1 !important;
+}
+
+.app-shell.theme-dark .filter-chip {
+  background: #0f1f2e !important;
+  border-color: #2f465c !important;
+  color: #cbd5e1 !important;
+
+  &.filter-chip--active {
+    background: #1d4e6b !important;
+    border-color: #38bdf8 !important;
+    color: #ffffff !important;
+  }
+}
+
+.app-shell.theme-dark .evaluacion__indicaciones {
+  background: #102a3d !important;
+  border-color: #1e496b !important;
+
+  strong {
+    color: #7dd3fc !important;
+  }
+
+  p {
+    color: #cbd5e1 !important;
+  }
+}
+
+.app-shell.theme-dark .aviso-seguridad {
+  background: #0f2b22 !important;
+  border-color: #1b513e !important;
+
+  strong {
+    color: #6ee7b7 !important;
+  }
+
+  p {
+    color: #a7f3d0 !important;
+  }
+
+  .aviso-seguridad__icono {
+    background: #14382c !important;
+    color: #34d399 !important;
+  }
+}
+
+.app-shell.theme-dark .confirm-cv {
+  background: #102a3d !important;
+  border-color: #1e496b !important;
+
+  small {
+    color: #7dd3fc !important;
+  }
+
+  strong {
+    color: #f1f5f9 !important;
+  }
+}
+
+.app-shell.theme-dark .solicitud-pendiente {
+  background: #2b2210 !important;
+  border-color: #6b521e !important;
+  color: #fde68a !important;
+}
+
+.app-shell.theme-dark :is(
+  .contador-badge,
+  .perfil-grupo__icono,
+  .dato-chip__icono,
+  .ayuda-card__icono,
+  .ubicacion-card__icono,
+  .indicaciones__alerta-icono,
+  .perfil-grupo__ver,
+  .resumen__icono,
+  .lista__icono,
+  .estado__icono
+) {
+  background: #182d42 !important;
+  color: #7dd3fc !important;
+}
+
+.app-shell.theme-dark :is(
+  .entrevista__calendario-badge,
+  .evaluacion__calendario-badge
+) {
+  background: #0f1f2e !important;
+  border-color: #2b4054 !important;
+
+  .cal-mes {
+    background: #1d4e6b !important;
+  }
+
+  .cal-dia {
+    color: #f1f5f9 !important;
+  }
+}
+
+.app-shell.theme-dark :is(
+  .boton,
+  .boton-detalle,
+  .btn-como-llegar
+) {
+  background: #182d42 !important;
+  border-color: #355069 !important;
+  color: #e8f1f7 !important;
+
+  &:hover:not(:disabled) {
+    background: #23415e !important;
+    border-color: #4f7394 !important;
+    color: #ffffff !important;
+  }
+}
+
+.app-shell.theme-dark :is(
+  .boton--primario,
+  .boton-postular:not(:disabled),
+  .btn-calendario,
+  .btn-orden,
+  .ayuda-card__btn,
+  .btn-filtros
+) {
+  background: #1d4e6b !important;
+  border-color: #2d6f96 !important;
+  color: #ffffff !important;
+
+  &:hover:not(:disabled) {
+    background: #256388 !important;
+    border-color: #3882ad !important;
+  }
+}
+
+.app-shell.theme-dark :is(.boton-postular--postulado, .boton--postulado:disabled) {
+  background: #182d42 !important;
+  border-color: #2b4054 !important;
+  color: #93c5fd !important;
+}
+
+/* Modo oscuro para Notificaciones (página y panel superior) */
+.app-shell.theme-dark :is(
+  .btn-marcar-todas,
+  .btn-marcar,
+  .filtro-btn,
+  .mark-all-btn
+) {
+  background: #182d42 !important;
+  border-color: #355069 !important;
+  color: #e8f1f7 !important;
+
+  &:hover {
+    background: #23415e !important;
+    border-color: #4f7394 !important;
+    color: #ffffff !important;
+  }
+}
+
+.app-shell.theme-dark .filtro-btn--activo {
+  background: #1d4e6b !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+.app-shell.theme-dark .aviso {
+  background: #142637 !important;
+  border-color: #2b4054 !important;
+  color: #e8f1f7 !important;
+
+  &.aviso--nuevo {
+    background: #172e44 !important;
+    border-color: #2f5578 !important;
+  }
+}
+
+.app-shell.theme-dark .aviso__texto strong,
+.app-shell.theme-dark .notification-item__title {
+  color: #f1f5f9 !important;
+}
+
+.app-shell.theme-dark .aviso__texto p,
+.app-shell.theme-dark .aviso__fecha,
+.app-shell.theme-dark .aviso__leida-tag,
+.app-shell.theme-dark .notification-item__desc,
+.app-shell.theme-dark .notification-item__time {
+  color: #94a3b8 !important;
+}
+
+.app-shell.theme-dark .aviso__icono,
+.app-shell.theme-dark .notification-item__icon {
+  background: #182d42 !important;
+  color: #7dd3fc !important;
+}
+
+.app-shell.theme-dark .badge-alerta,
+.app-shell.theme-dark .badge-unread {
+  background: #3b1c24 !important;
+  border-color: #7f1d1d !important;
+  color: #fca5a5 !important;
+}
+
+.app-shell.theme-dark .notifications-panel {
+  background: #142637 !important;
+  border-color: #2b4054 !important;
+  color: #e8f1f7 !important;
+}
+
+.app-shell.theme-dark .notifications-panel__header,
+.app-shell.theme-dark .notifications-panel__footer {
+  background: #0f1f2e !important;
+  border-color: #2b4054 !important;
+}
+
+.app-shell.theme-dark .notification-item {
+  border-color: #2b4054 !important;
+
+  &.notification-item--unread {
+    background: #172e44 !important;
+  }
+
+  &:hover {
+    background: #1b3650 !important;
+  }
+}
+
+.app-shell.theme-dark .notifications-link {
+  color: #7dd3fc !important;
+}
+
+/* Modo oscuro para vistas y componentes recientes de Salud Ocupacional y RR. HH. */
+.app-shell.theme-dark {
+  .buscador {
+    background: #132334 !important;
+    border-color: #2b4054 !important;
+    color: #94a3b8 !important;
+
+    &:focus-within {
+      border-color: #4f8bc9 !important;
+      box-shadow: 0 0 0 3px rgba(79, 139, 201, 0.22) !important;
+      color: #7dd3fc !important;
+    }
+
+    input {
+      color: #f1f5f9 !important;
+    }
+
+    input::placeholder {
+      color: #94a3b8 !important;
+    }
+  }
+
+  .btn-filtros {
+    background: #1d4e6b !important;
+    border-color: #2b6b8f !important;
+    color: #ffffff !important;
+
+    &:hover,
+    &--activo {
+      background: #26678d !important;
+      border-color: #3888b5 !important;
+    }
+  }
+
+  .btn-filtros__badge {
+    background: #0f1f2e !important;
+    color: #7dd3fc !important;
+  }
+
+  .offcanvas-panel {
+    background: #101f2e !important;
+    color: #e8f1f7 !important;
+  }
+
+  .offcanvas-header {
+    background: linear-gradient(135deg, #0d2238, #19456b) !important;
+    border-color: #2b4054 !important;
+  }
+
+  .offcanvas-body,
+  .offcanvas-footer {
+    background: #101f2e !important;
+    border-color: #2b4054 !important;
+  }
+
+  .offcanvas-label {
+    color: #cbd5e1 !important;
+  }
+
+  .offcanvas-select {
+    background: #16293d !important;
+    border-color: #2b4054 !important;
+    color: #f1f5f9 !important;
+  }
+
+  .tabla-card__header,
+  .users-panel__header,
+  .linea__header {
+    background: #142637 !important;
+    border-color: #2b4054 !important;
+
+    h2 {
+      color: #f1f5f9 !important;
+    }
+
+    p {
+      color: #94a3b8 !important;
+    }
+  }
+
+  .tabla-card__icon,
+  .dia__icono,
+  .linea__icon {
+    background: #182d42 !important;
+    color: #7ed3be !important;
+  }
+
+  .tabla-card__count,
+  .dia__contador,
+  .users-panel__count,
+  .linea__count {
+    background: #182d42 !important;
+    color: #7dd3fc !important;
+  }
+
+  .user-card__meta {
+    background: #101e2b !important;
+    border-color: #2b4054 !important;
+
+    dt {
+      color: #94a3b8 !important;
+    }
+
+    dd,
+    .user-card__access {
+      color: #e8f1f7 !important;
+    }
+  }
+
+  .calendar-heading h2 {
+    color: #f1f5f9 !important;
+  }
+
+  .calendar-weekdays span,
+  .calendar-legend {
+    color: #94a3b8 !important;
+  }
+
+  .calendar-day {
+    color: #e8f1f7 !important;
+
+    &:hover {
+      background: #1b3650 !important;
+    }
+
+    &.outside {
+      color: #64748b !important;
+    }
+
+    &.today {
+      border-color: #38bdf8 !important;
+    }
+
+    &.selected {
+      background: #1d4e6b !important;
+      color: #ffffff !important;
+    }
+  }
+
+  .calendar-footer {
+    border-color: #2b4054 !important;
+  }
+
+  .calendar-all-btn,
+  .btn-empty-action {
+    background: #182d42 !important;
+    border-color: #355069 !important;
+    color: #e8f1f7 !important;
+
+    &:hover,
+    &.is-active {
+      background: #1d4e6b !important;
+      border-color: #3888b5 !important;
+      color: #ffffff !important;
+    }
+  }
+
+  :is(.solicitudes-tabla, .citas-tabla, .resultados-tabla) {
+    th {
+      background: #101e2b !important;
+      border-color: #2b4054 !important;
+      color: #94a3b8 !important;
+    }
+
+    td {
+      border-color: #24384c !important;
+      color: #e8f1f7 !important;
+    }
+
+    tbody tr:hover {
+      background: #182d42 !important;
+    }
+  }
+
+  .persona-celda__texto strong,
+  .persona-celda strong,
+  .cita__persona strong,
+  .puesto-celda strong,
+  .dato-celda strong {
+    color: #f1f5f9 !important;
+  }
+
+  .persona-celda__texto small,
+  .cita__persona small,
+  .puesto-celda small,
+  .dato-celda small,
+  .tabla-vacia,
+  .estado-programado {
+    color: #94a3b8 !important;
+  }
+
+  .carousel-pager {
+    background: #101e2b !important;
+    border-color: #2b4054 !important;
+  }
+
+  .carousel-btn,
+  .carousel-dot {
+    background: #182d42 !important;
+    border-color: #355069 !important;
+    color: #e8f1f7 !important;
+
+    &:hover:not(:disabled) {
+      background: #23415e !important;
+      border-color: #4f7394 !important;
+    }
+
+    &.is-active {
+      background: #1d4e6b !important;
+      border-color: #3888b5 !important;
+      color: #ffffff !important;
+    }
+  }
+
+  .donut-track {
+    stroke: #24384c !important;
+  }
+
+  .donut-center {
+    background: #142637 !important;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 35%), inset 0 0 0 1px #2b4054 !important;
+
+    strong {
+      color: #ffffff !important;
+    }
+
+    span {
+      color: #94a3b8 !important;
+    }
+  }
+
+  .bar-track,
+  .column-track,
+  .atencion-progreso__track {
+    background: #203448 !important;
+  }
+
+  .selection-item {
+    background: #142637 !important;
+    border-color: #2b4054 !important;
+
+    strong {
+      background: #1e374f !important;
+      color: #f1f5f9 !important;
+    }
+
+    &.is-selected strong {
+      background: #267d76 !important;
+      color: #ffffff !important;
+    }
+  }
+
+  .selection-label,
+  .bar-meta span,
+  .column-value {
+    color: #e8f1f7 !important;
+  }
+
+  .bar-meta strong,
+  .column-label,
+  .chart-drilldown {
+    color: #7ed3be !important;
+  }
+
+  :is(.tipo-pill, .meta-pill--tipo) {
+    background: rgba(59, 130, 246, 0.2) !important;
+    color: #93c5fd !important;
+  }
+
+  :is(.fecha-pill, .meta-pill--fecha) {
+    background: rgba(148, 163, 184, 0.18) !important;
+    color: #e2e8f0 !important;
+  }
+
+  :is(.hora-pill, .cita__hora-pill) {
+    background: rgba(20, 184, 166, 0.2) !important;
+    color: #5eead4 !important;
+  }
+
+  :is(.sede-pill, .meta-pill--sede) {
+    background: rgba(139, 92, 246, 0.22) !important;
+    color: #d8b4fe !important;
+  }
+
+  :is(
+    .detalle__hero,
+    .detalle__item,
+    .cita-detalle-modal__hero,
+    .cita-detalle-modal__item,
+    .resumen-modal__hero,
+    .resumen-modal__nota,
+    .resumen-apartado,
+    .location-card,
+    .sede-foto-card,
+    .sede-mapa-card,
+    .atencion-progreso,
+    .apartado-step,
+    .apartado-stage,
+    .confirm-send-hero,
+    .confirm-send-summary,
+    .confirm-send-item
+  ) {
+    background: #142637 !important;
+    border-color: #2b4054 !important;
+    color: #e8f1f7 !important;
+
+    strong,
+    h3,
+    dd,
+    p {
+      color: #f1f5f9 !important;
+    }
+
+    small,
+    dt,
+    span {
+      color: #cbd5e1 !important;
+    }
+  }
+
+  .apartado-step.is-active {
+    background: #1b3650 !important;
+    border-color: #4f8bc9 !important;
+  }
+
+  .apartado-step__num {
+    background: #24384c !important;
+    color: #f1f5f9 !important;
+  }
+
+  .apartado-step.is-done .apartado-step__num {
+    background: #10b981 !important;
+    color: #ffffff !important;
+  }
+
+  .archivo-dropzone {
+    background: #101e2b !important;
+    border-color: #386694 !important;
+    color: #93c5fd !important;
+
+    &:hover {
+      background: #172b3f !important;
+      border-color: #60a5fa !important;
+    }
+  }
+
+  .archivo-completado {
+    background: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(16, 185, 129, 0.4) !important;
+
+    strong {
+      color: #6ee7b7 !important;
+    }
+
+    small {
+      color: #a7f3d0 !important;
+    }
+  }
+
+  .confirm-send-callout--info {
+    background: rgba(14, 165, 233, 0.14) !important;
+    border-color: rgba(56, 189, 248, 0.35) !important;
+    color: #bae6fd !important;
+  }
+
+  .confirm-send-callout--danger {
+    background: rgba(239, 68, 68, 0.16) !important;
+    border-color: rgba(248, 113, 113, 0.4) !important;
+    color: #fecaca !important;
+  }
+}
+
+/* Modo oscuro + Alto contraste para componentes de Salud Ocupacional */
+.app-shell.theme-dark.high-contrast :is(
+  .buscador,
+  .btn-filtros,
+  .btn-filtros__badge,
+  .offcanvas-panel,
+  .offcanvas-header,
+  .offcanvas-body,
+  .offcanvas-footer,
+  .offcanvas-select,
+  .tabla-card__header,
+  .tabla-card__icon,
+  .tabla-card__count,
+  .users-panel__header,
+  .users-panel__count,
+  .user-card__meta,
+  .linea__header,
+  .linea__icon,
+  .linea__count,
+  .calendar-all-btn,
+  .btn-empty-action,
+  .dia__icono,
+  .dia__contador,
+  .carousel-pager,
+  .carousel-btn,
+  .carousel-dot,
+  .donut-center,
+  .bar-track,
+  .column-track,
+  .atencion-progreso,
+  .atencion-progreso__track,
+  .apartado-step,
+  .apartado-step__num,
+  .apartado-stage,
+  .apartado-card__icon,
+  .apartado-status,
+  .archivo-dropzone,
+  .archivo-completado,
+  .archivo-completado__remove,
+  .detalle__hero,
+  .detalle__item,
+  .cita-detalle-modal__hero,
+  .cita-detalle-modal__item,
+  .resumen-modal__hero,
+  .resumen-modal__nota,
+  .resumen-apartado,
+  .apartado-chip,
+  .location-card,
+  .sede-foto-card,
+  .sede-foto-card__badge,
+  .sede-mapa-card,
+  .confirm-send-hero,
+  .confirm-send-summary,
+  .confirm-send-item,
+  .confirm-send-callout,
+  .tipo-pill,
+  .fecha-pill,
+  .hora-pill,
+  .sede-pill,
+  .meta-pill,
+  .cita__hora-pill,
+  .etiqueta
+) {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  background-image: none !important;
+  border: 1.5px solid #ffffff !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.app-shell.theme-dark.high-contrast .carousel-dot.is-active,
+.app-shell.theme-dark.high-contrast .apartado-step.is-active {
+  background: #000000 !important;
+  border: 2.5px solid #ffffff !important;
+}
+
+.app-shell.theme-dark.high-contrast .donut-track {
+  stroke: #ffffff !important;
+  opacity: 0.35;
+}
+
+/* Ajustes responsivos finos para pantallas móviles estrechas */
+@media (max-width: 600px) {
+  .page-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .barra-busqueda .buscador {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .barra-busqueda :is(.btn-filtros, .btn-limpiar) {
+    flex: 1 1 auto;
+  }
+
+  .carousel-pager {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .carousel-dots {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .table-scroll {
+    -webkit-overflow-scrolling: touch;
+  }
 }

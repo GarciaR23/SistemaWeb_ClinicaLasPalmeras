@@ -12,7 +12,6 @@ import { VacanciesService } from '../../services/servicio-vacantes';
 import { Status } from '../../models/postulante';
 
 import { Icon } from '../../../../shared/components/icono/icono';
-import { Badge } from '../../../../shared/components/badge/badge';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { Feedback } from '../../../../core/services/feedback';
 import { AvatarPostulante } from '../../../../shared/components/avatar-postulante/avatar-postulante';
@@ -24,7 +23,6 @@ import { AvatarPostulante } from '../../../../shared/components/avatar-postulant
     FormsModule,
     RouterLink,
     Icon,
-    Badge,
     Modal,
     AvatarPostulante,
   ],
@@ -63,10 +61,48 @@ export class ApplicantsPage implements OnInit {
   ];
 
   showMapPicker = false;
+  filtrosAbiertos = false;
 
   search = '';
   position = 'Todos';
   status = 'Todos';
+  locationFilter = 'Todas';
+
+  get locations(): string[] {
+    return [
+      ...new Set(
+        this.service
+          .candidates()
+          .map((candidate) => candidate.location)
+          .filter(Boolean),
+      ),
+    ];
+  }
+
+  get hayFiltros(): boolean {
+    return (
+      Boolean(this.search.trim()) ||
+      this.position !== 'Todos' ||
+      this.status !== 'Todos' ||
+      this.locationFilter !== 'Todas'
+    );
+  }
+
+  get filtrosActivosCount(): number {
+    return (
+      (this.position !== 'Todos' ? 1 : 0) +
+      (this.status !== 'Todos' ? 1 : 0) +
+      (this.locationFilter !== 'Todas' ? 1 : 0)
+    );
+  }
+
+  limpiarFiltros(): void {
+    this.search = '';
+    this.position = 'Todos';
+    this.status = 'Todos';
+    this.locationFilter = 'Todas';
+    this.page = 1;
+  }
 
   page = 1;
   readonly pageSize = 6;
@@ -125,6 +161,10 @@ export class ApplicantsPage implements OnInit {
         (
           this.position === 'Todos' ||
           candidate.role === this.position
+        ) &&
+        (
+          this.locationFilter === 'Todas' ||
+          candidate.location === this.locationFilter
         ) &&
         this.coincideEstado(candidate.status)
       );

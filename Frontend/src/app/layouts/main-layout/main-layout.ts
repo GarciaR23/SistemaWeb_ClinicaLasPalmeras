@@ -18,6 +18,7 @@ import { DatePipe } from '@angular/common';
 import { Session, ROLE_LABELS } from '../../core/services/sesion';
 import { ROLE_HOME, UserRole } from '../../core/services/modelos-sesion';
 import { PreferencesService } from '../../features/recursos-humanos/services/servicio-preferencias';
+import { Notifications, PortalNotification } from '../../core/services/notificaciones';
 import { ServicioNotificaciones } from '../../features/postulante/services/servicio-notificaciones';
 import { Icon } from '../../shared/components/icono/icono';
 import { iniciales, primerNombre } from '../../core/utils/formato';
@@ -42,6 +43,7 @@ export class LayoutPrincipal implements OnInit {
   readonly session = inject(Session);
   readonly preferences = inject(PreferencesService);
   readonly notificacionesService = inject(ServicioNotificaciones);
+  readonly notifications = inject(Notifications);
 
   private readonly router = inject(Router);
 
@@ -68,6 +70,11 @@ export class LayoutPrincipal implements OnInit {
 
   get isRrhh(): boolean {
     return this.session.role() === 'rrhh';
+  }
+
+  get hasHelp(): boolean {
+    const role = this.session.role();
+    return role === 'rrhh' || role === 'admin' || role === 'applicant' || role === 'health';
   }
 
   get hasPortalTools(): boolean {
@@ -111,9 +118,9 @@ export class LayoutPrincipal implements OnInit {
   get bienvenidaImagen(): string {
     const fotos: Record<UserRole, string> = {
       rrhh: 'https://images.unsplash.com/photo-1758873268745-dd2cf0d677b5?auto=format&fit=crop&w=1000&q=80',
-      admin: 'https://images.unsplash.com/photo-1778151270886-f227700b0eba?auto=format&fit=crop&w=1000&q=80',
+      admin: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1000&q=80',
       health: 'https://images.unsplash.com/photo-1758691462370-cef1774278cd?auto=format&fit=crop&w=1000&q=80',
-      applicant: 'https://images.unsplash.com/photo-1758691462651-611d730c5272?auto=format&fit=crop&w=1000&q=80',
+      applicant: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1000&q=85',
     };
     const role = this.session.role();
     return role ? fotos[role] : fotos.applicant;
@@ -170,10 +177,19 @@ export class LayoutPrincipal implements OnInit {
     this.notificationsOpen = !this.notificationsOpen;
   }
 
-  onNotificationClick(notif: { id: number }): void {
-    this.notificacionesService.marcarLeida(notif.id);
+  get hasRecruitmentNotifications(): boolean {
+    const role = this.session.role();
+    return role === 'applicant' || role === 'rrhh' || role === 'health' || role === 'admin';
+  }
+
+  onNotificationClick(notif: PortalNotification): void {
+    this.notifications.markRead(notif.id);
     this.closePanels();
-    void this.router.navigateByUrl('/postulante/notificaciones');
+    if (notif.route) {
+      void this.router.navigateByUrl(notif.route);
+    } else if (this.session.role() === 'applicant') {
+      void this.router.navigateByUrl('/postulante/notificaciones');
+    }
   }
 
   closePanels(): void {

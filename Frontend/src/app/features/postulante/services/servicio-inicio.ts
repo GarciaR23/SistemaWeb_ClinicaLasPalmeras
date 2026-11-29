@@ -15,12 +15,18 @@ export class ServicioInicio {
   private readonly notificaciones = inject(ServicioNotificaciones);
 
   readonly resumen = computed<ResumenInicio>(() => ({
-    postulacionesActivas: this.postulaciones.lista().length,
+    postulacionesActivas: this.postulaciones
+      .misPostulaciones()
+      .filter((p) => p.status !== 'Rechazado').length,
     proximosEventos: this.entrevistas.lista().length + this.evaluaciones.lista().length,
     vacantesDisponibles: this.vacantes.lista().length,
     notificaciones: this.notificaciones.noLeidas(),
   }));
 
-  readonly procesoActual = computed(() => this.postulaciones.lista()[0] ?? null);
+  readonly postulacionActual = computed(() => {
+    const lista = this.postulaciones.misPostulaciones();
+    return lista.find((p) => p.status !== 'Rechazado') ?? lista[0] ?? null;
+  });
+
   readonly recomendadas = computed(() => this.vacantes.lista().slice(0, 3));
 }

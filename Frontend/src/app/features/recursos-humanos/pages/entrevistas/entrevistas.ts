@@ -73,6 +73,28 @@ export class InterviewsPage implements OnInit, OnDestroy {
   query = '';
   date = '';
   filter: AgendaFilter = 'all';
+  statusFilter = 'Todos';
+  modalityFilter = 'Todas';
+  filtrosAbiertos = false;
+  page = 1;
+  readonly pageSize = 5;
+
+  get hayFiltros(): boolean {
+    return Boolean(
+      this.date ||
+        this.filter !== 'all' ||
+        this.statusFilter !== 'Todos' ||
+        this.modalityFilter !== 'Todas',
+    );
+  }
+
+  get filtrosActivosCount(): number {
+    let count = 0;
+    if (this.date || this.filter !== 'all') count++;
+    if (this.statusFilter !== 'Todos') count++;
+    if (this.modalityFilter !== 'Todas') count++;
+    return count;
+  }
 
   selected = 0;
   loading = true;
@@ -108,13 +130,16 @@ export class InterviewsPage implements OnInit, OnDestroy {
     const email = this.session.user()?.email;
 
     return this.service.appointments().filter((appointment) => {
+      const candidate = this.candidate(appointment.applicationId);
+      if (candidate?.status !== 'Entrevista') {
+        return false;
+      }
+
       if (this.session.role() !== 'applicant') {
         return true;
       }
 
-      return (
-        this.candidate(appointment.applicationId)?.email === email
-      );
+      return candidate.email === email;
     });
   }
 
@@ -157,6 +182,66 @@ export class InterviewsPage implements OnInit, OnDestroy {
     });
   }
 
+  interviewStatus(
+    appointment: {
+      applicationId: number;
+      date: string;
+      time: string;
+      rescheduled?: boolean;
+    },
+  ): 'Programada' | 'Reprogramada' | 'Realizada' | 'Pendiente de resultado' {
+    const candidate = this.candidate(appointment.applicationId);
+    const hasEvaluation = this.service
+      .evaluations()
+      .some((e) => e.applicationId === appointment.applicationId);
+
+    if (
+      hasEvaluation ||
+      ['Solicitud médica', 'Examen médico', 'Evaluado', 'Contratado'].includes(
+        candidate?.status ?? '',
+      )
+    ) {
+      return 'Realizada';
+    }
+    if (appointment.rescheduled) {
+      return 'Reprogramada';
+    }
+    const scheduledAt = new Date(`${appointment.date}T${appointment.time}:00`).getTime();
+    if (Number.isFinite(scheduledAt) && scheduledAt < Date.now()) {
+      return 'Pendiente de resultado';
+    }
+    return 'Programada';
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.rows.length / this.pageSize));
+  }
+
+  get currentPage(): number {
+    return Math.min(this.page, this.totalPages);
+  }
+
+  get pagedRows() {
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.rows.slice(start, start + this.pageSize);
+  }
+
+  get pageNumbers(): number[] {
+    return Array.from({ length: this.totalPages }, (_, i) => i + 1);
+  }
+
+  prevPage(): void {
+    if (this.currentPage > 1) this.page = this.currentPage - 1;
+  }
+
+  nextPage(): void {
+    if (this.currentPage < this.totalPages) this.page = this.currentPage + 1;
+  }
+
+  goToPage(p: number): void {
+    this.page = p;
+  }
+
   get rows() {
     const query = this.query
       .trim()
@@ -172,13 +257,25 @@ export class InterviewsPage implements OnInit, OnDestroy {
           candidate?.name,
           candidate?.role,
           appointment.place,
+          appointment.modality,
+          appointment.meetingLink,
         ]
           .filter(Boolean)
           .join(' ')
           .toLocaleLowerCase('es');
 
+        const matchesStatus =
+          this.statusFilter === 'Todos' ||
+          this.interviewStatus(appointment) === this.statusFilter;
+
+        const matchesModality =
+          this.modalityFilter === 'Todas' ||
+          (appointment.modality || 'Presencial') === this.modalityFilter;
+
         return (
           (!this.date || appointment.date === this.date) &&
+          matchesStatus &&
+          matchesModality &&
           (!query || searchable.includes(query))
         );
       })
@@ -310,6 +407,9 @@ export class InterviewsPage implements OnInit, OnDestroy {
     this.query = '';
     this.date = '';
     this.filter = 'all';
+    this.statusFilter = 'Todos';
+    this.modalityFilter = 'Todas';
+    this.page = 1;
   }
 
   openSchedule(applicationId: number): void {

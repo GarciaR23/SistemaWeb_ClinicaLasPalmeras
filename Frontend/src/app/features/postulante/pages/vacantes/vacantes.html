@@ -2,11 +2,158 @@
   <p class="pagina__eyebrow">Oportunidades laborales</p>
   <h1 class="pagina__titulo">Vacantes disponibles</h1>
 
-  <label class="buscador">
-    <app-icono nombre="buscar" [tamano]="18" />
-    <input type="search" placeholder="Buscar por puesto o área…" aria-label="Buscar vacantes"
-           [value]="busqueda()" (input)="busqueda.set($any($event.target).value)" />
-  </label>
+  <div class="barra-busqueda">
+    <label class="buscador">
+      <app-icono nombre="buscar" [tamano]="18" />
+      <input
+        type="search"
+        placeholder="Buscar por puesto, área o sede…"
+        aria-label="Buscar vacantes"
+        [value]="busqueda()"
+        (input)="busqueda.set($any($event.target).value)"
+      />
+    </label>
+
+    <button
+      type="button"
+      class="boton btn-filtros"
+      [class.btn-filtros--activo]="filtrosAbiertos() || filtrosActivosCount() > 0"
+      [attr.aria-expanded]="filtrosAbiertos()"
+      (click)="filtrosAbiertos.set(true)"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="7" y1="12" x2="17" y2="12" />
+        <line x1="10" y1="18" x2="14" y2="18" />
+      </svg>
+      <span>Filtros</span>
+      @if (filtrosActivosCount() > 0) {
+        <span class="btn-filtros__badge">{{ filtrosActivosCount() }}</span>
+      }
+    </button>
+
+    @if (hayFiltros()) {
+      <button type="button" class="boton" (click)="limpiarFiltros()">
+        Limpiar filtros
+      </button>
+    }
+  </div>
+
+  @if (filtrosAbiertos()) {
+    <div class="offcanvas-backdrop" (click)="filtrosAbiertos.set(false)">
+      <aside
+        class="offcanvas-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Filtros de vacantes"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="offcanvas-header">
+          <div>
+            <span class="offcanvas-eyebrow">Refinar búsqueda</span>
+            <h2>Filtrar vacantes</h2>
+          </div>
+          <button
+            type="button"
+            class="offcanvas-close"
+            aria-label="Cerrar filtros"
+            (click)="filtrosAbiertos.set(false)"
+          >
+            <app-icono nombre="cruz" [tamano]="18" />
+          </button>
+        </header>
+
+        <div class="offcanvas-body">
+          @if (areas().length) {
+            <div class="offcanvas-group">
+              <span class="offcanvas-label">Área</span>
+              <div class="chip-grid">
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.filter-chip--active]="filtroArea() === 'Todas'"
+                  (click)="filtroArea.set('Todas')"
+                >
+                  Todas
+                </button>
+                @for (a of areas(); track a) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.filter-chip--active]="filtroArea() === a"
+                    (click)="filtroArea.set(a)"
+                  >
+                    {{ a }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          @if (sedes().length) {
+            <div class="offcanvas-group">
+              <span class="offcanvas-label">Ubicación / Sede</span>
+              <div class="chip-grid">
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.filter-chip--active]="filtroSede() === 'Todas'"
+                  (click)="filtroSede.set('Todas')"
+                >
+                  Todas
+                </button>
+                @for (s of sedes(); track s) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.filter-chip--active]="filtroSede() === s"
+                    (click)="filtroSede.set(s)"
+                  >
+                    {{ s }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          @if (modalidades().length) {
+            <div class="offcanvas-group">
+              <span class="offcanvas-label">Modalidad</span>
+              <div class="chip-grid">
+                <button
+                  type="button"
+                  class="filter-chip"
+                  [class.filter-chip--active]="filtroModalidad() === 'Todas'"
+                  (click)="filtroModalidad.set('Todas')"
+                >
+                  Todas
+                </button>
+                @for (m of modalidades(); track m) {
+                  <button
+                    type="button"
+                    class="filter-chip"
+                    [class.filter-chip--active]="filtroModalidad() === m"
+                    (click)="filtroModalidad.set(m)"
+                  >
+                    {{ m }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <footer class="offcanvas-footer">
+          <button type="button" class="boton" [disabled]="!hayFiltros()" (click)="limpiarFiltros()">
+            Limpiar filtros
+          </button>
+          <button type="button" class="boton boton--primario" (click)="filtrosAbiertos.set(false)">
+            Ver {{ vacantes().length }} {{ vacantes().length === 1 ? 'vacante' : 'vacantes' }}
+          </button>
+        </footer>
+      </aside>
+    </div>
+  }
 
   @if (vacantes().length) {
     <div class="rejilla">
@@ -15,27 +162,26 @@
           [vacante]="v"
           [yaPostulado]="yaPostulo(v.id)"
           (verDetalle)="verDetalle($event)"
-          (postular)="abrirFormulario($event)"
+          (postular)="abrirConfirmacion($event)"
+          (verUbicacion)="abrirMapa($event)"
         />
       }
     </div>
 
     @if (vacanteSeleccionada(); as vacante) {
-      <app-modal [title]="'Detalle de vacante'" [wide]="true" [closable]="false" (close)="cerrarDetalle()">
+      <app-modal [title]="'Detalle de vacante'" [closable]="true" (close)="cerrarDetalle()">
         <div class="detalle-vacante">
           <div class="detalle-vacante__titulo">
             <span>{{ vacante.titulo }}</span>
-          </div>
-          <div class="detalle-vacante__encabezado">
-            <span>{{ vacante.area }}</span>
             <strong>{{ vacante.modalidad }}</strong>
           </div>
 
           <div class="detalle-vacante__meta">
-            <span><app-icono nombre="ubicacion" [tamano]="17" /> {{ vacante.sede }}</span>
+            <span><app-icono nombre="maletin" [tamano]="16" /> {{ vacante.area }}</span>
+            <span><app-icono nombre="ubicacion" [tamano]="16" /> {{ vacante.sede }}</span>
             <span>
-              <app-icono nombre="calendario" [tamano]="17" />
-              Publicada el {{ vacante.fechaPublicacion | date: 'dd/MM/yyyy' }}
+              <app-icono nombre="calendario" [tamano]="16" />
+              {{ vacante.fechaPublicacion | date: 'dd/MM/yyyy' }}
             </span>
           </div>
 
@@ -56,9 +202,12 @@
           </div>
 
           <div class="detalle-vacante__acciones">
+            <button type="button" class="boton" (click)="cerrarDetalle()">Cerrar</button>
             <button
               type="button"
-              class="boton boton--primario"
+              class="boton"
+              [class.boton--primario]="!yaPostulo(vacante.id)"
+              [class.boton--postulado]="yaPostulo(vacante.id)"
               [disabled]="yaPostulo(vacante.id)"
               (click)="postularDesdeDetalle()"
             >
@@ -69,58 +218,130 @@
       </app-modal>
     }
 
-    @if (formularioPostulacion()) {
-      <app-modal title="Completa tu postulación" [wide]="true" [closable]="false" (close)="formularioPostulacion.set(false)">
-        <form #postulacionForm="ngForm" class="postulacion-form" (ngSubmit)="enviarPostulacion(postulacionForm)">
-          <p class="postulacion-form__intro">Confirma tus datos para enviar tu postulación.</p>
-          <div class="postulacion-form__grid">
-            <label>
-              Nombre completo *
-              <input name="nombre" [(ngModel)]="datosPostulacion.nombre" required minlength="3" autocomplete="name" />
-            </label>
-            <label>
-              Correo electrónico *
-              <input name="correo" type="email" [(ngModel)]="datosPostulacion.correo" required email autocomplete="email" />
-            </label>
-            <label>
-              DNI *
-              <input name="dni" [(ngModel)]="datosPostulacion.dni" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" />
-            </label>
-            <label>
-              Teléfono *
-              <input name="telefono" type="tel" [(ngModel)]="datosPostulacion.telefono" required pattern="[+0-9 ()-]{9,16}" autocomplete="tel" />
-            </label>
-            <label>
-              Experiencia
-              <input name="experiencia" [(ngModel)]="datosPostulacion.experiencia" placeholder="Ej. 3 años" />
-            </label>
-            <label>
-              Ubicación
-              <input name="ubicacion" [(ngModel)]="datosPostulacion.ubicacion" autocomplete="address-level2" />
-            </label>
-            <label>
-              Vacante *
-              <select name="vacante" [ngModel]="vacantePendiente()?.id" required disabled>
-                @if (vacantePendiente(); as vacantePendiente) {
-                  <option [ngValue]="vacantePendiente.id">{{ vacantePendiente.titulo }}</option>
-                }
-              </select>
-            </label>
+    @if (sedeMapa(); as sede) {
+      <app-modal [title]="'Ubicación · Sede ' + sede" [wide]="true" (close)="cerrarMapa()">
+        <div class="mapa-modal">
+          <p class="mapa-modal__dir">Clínica Las Palmeras · Sede {{ sede }}, Lima</p>
+          @if (mapEmbedUrl(); as mapUrl) {
+            <iframe
+              class="mapa-modal__frame"
+              [src]="mapUrl"
+              title="Mapa de ubicación de la vacante"
+              loading="lazy"
+            ></iframe>
+          }
+          <div class="detalle-vacante__acciones">
+            <button type="button" class="boton" (click)="cerrarMapa()">Cerrar</button>
+            <a class="boton boton--primario" [href]="mapsLink(sede)" target="_blank" rel="noopener noreferrer">
+              Abrir en Google Maps
+            </a>
           </div>
-          <div class="postulacion-form__acciones">
-            <button
-              type="submit"
-              class="boton boton--primario"
-              [disabled]="postulacionForm.invalid || postulacionForm.submitted"
-            >
-              {{ postulacionForm.submitted ? 'Enviando...' : 'Enviar postulación' }}
-            </button>
+        </div>
+      </app-modal>
+    }
+
+    @if (vacantePendiente(); as vacante) {
+      <app-modal title="Confirmar envío de postulación" (close)="cerrarConfirmacion()">
+        <div class="confirm-postulacion">
+          <div class="confirm-vacante-banner">
+            <span class="confirm-vacante-banner__icon">
+              <app-icono nombre="maletin" [tamano]="18" />
+            </span>
+            <div>
+              <strong>{{ vacante.titulo }}</strong>
+              <small>{{ vacante.area }} · {{ vacante.sede }} · {{ vacante.modalidad }}</small>
+            </div>
           </div>
-        </form>
+
+          @if (!perfilCompleto()) {
+            <div class="confirm-alerta">
+              <app-icono nombre="documento" [tamano]="20" />
+              <p>
+                Antes de postular a <strong>{{ vacante.titulo }}</strong>, completa tu información personal y adjunta tu CV en formato PDF en la sección <strong>Información personal</strong>.
+              </p>
+            </div>
+            <div class="confirm-acciones">
+              <button type="button" class="boton" (click)="cerrarConfirmacion()">Cerrar</button>
+              <a class="boton boton--primario" routerLink="/postulante/informacion-personal">
+                Ir a Información personal
+              </a>
+            </div>
+          } @else {
+            <p class="confirm-intro">
+              ¿Confirmas compartir tu información personal y CV guardados para esta postulación?
+            </p>
+
+            <div class="confirm-grid">
+              <div class="confirm-item">
+                <small>Nombre completo</small>
+                <strong>{{ perfil().nombre }}</strong>
+              </div>
+              <div class="confirm-item">
+                <small>Correo</small>
+                <strong>{{ perfil().correo }}</strong>
+              </div>
+              <div class="confirm-item">
+                <small>DNI</small>
+                <strong>{{ perfil().dni }}</strong>
+              </div>
+              <div class="confirm-item">
+                <small>Teléfono</small>
+                <strong>{{ perfil().telefono }}</strong>
+              </div>
+              <div class="confirm-item">
+                <small>Experiencia</small>
+                <strong>{{ perfil().experiencia || 'Sin especificar' }}</strong>
+              </div>
+              <div class="confirm-item">
+                <small>Ubicación</small>
+                <strong>{{ perfil().ubicacion || 'Sin especificar' }}</strong>
+              </div>
+            </div>
+
+            <div class="confirm-cv">
+              <span class="confirm-cv__tag">PDF</span>
+              <div class="confirm-cv__info">
+                <small>Curriculum Vitae adjunto</small>
+                <strong>{{ perfil().cv?.name }}</strong>
+              </div>
+              <span class="confirm-cv__ok">
+                <app-icono nombre="check" [tamano]="15" />
+              </span>
+            </div>
+
+            @if (errorPostulacion()) {
+              <p class="alerta alerta--error" role="alert">{{ errorPostulacion() }}</p>
+            }
+
+            <div class="confirm-acciones">
+              <button type="button" class="boton" [disabled]="enviando()" (click)="cerrarConfirmacion()">
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="boton boton--primario"
+                [disabled]="enviando()"
+                (click)="confirmarPostulacion()"
+              >
+                {{ enviando() ? 'Enviando...' : 'Confirmar y postular' }}
+              </button>
+            </div>
+          }
+        </div>
       </app-modal>
     }
   } @else {
-    <app-estado-vacio icono="buscar" titulo="No encontramos vacantes"
-                      descripcion="Prueba con otro puesto o área." />
+    <app-estado-vacio
+      icono="buscar"
+      [titulo]="hayFiltros() ? 'No encontramos vacantes con esos filtros' : 'No hay vacantes disponibles'"
+      [descripcion]="hayFiltros() ? 'Prueba ajustando la búsqueda o limpia los filtros para ver todas las vacantes.' : 'Vuelve pronto para consultar nuevas convocatorias.'"
+    />
+    @if (hayFiltros()) {
+      <div class="vacio-accion">
+        <button type="button" class="boton boton--primario" (click)="limpiarFiltros()">
+          Ver todas las vacantes
+        </button>
+      </div>
+    }
   }
 </div>

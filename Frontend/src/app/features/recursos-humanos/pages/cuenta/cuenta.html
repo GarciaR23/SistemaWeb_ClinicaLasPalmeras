@@ -205,7 +205,13 @@
           <section class="card personal-card">
             <header class="card-heading">
               <h2>Información personal</h2>
-              <p>Actualiza tus datos de contacto</p>
+              <p>
+                {{
+                  isApplicant
+                    ? 'Tus datos se sincronizan y gestionan desde Información personal'
+                    : 'Actualiza tus datos de contacto'
+                }}
+              </p>
             </header>
 
             <div class="form-grid">
@@ -220,7 +226,7 @@
                   maxlength="80"
                   pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+([ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"
                   autocomplete="given-name"
-                  [disabled]="busy"
+                  [disabled]="busy || isApplicant"
                 />
 
                 @if (
@@ -244,7 +250,7 @@
                   maxlength="100"
                   pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+([ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"
                   autocomplete="family-name"
-                  [disabled]="busy"
+                  [disabled]="busy || isApplicant"
                 />
 
                 @if (
@@ -280,7 +286,7 @@
                   maxlength="16"
                   autocomplete="tel"
                   placeholder="+51 987 654 321"
-                  [disabled]="busy"
+                  [disabled]="busy || isApplicant"
                 />
 
                 @if (
@@ -301,7 +307,7 @@
                     name="location"
                     [(ngModel)]="draft.location"
                     maxlength="120"
-                    [disabled]="busy"
+                    [disabled]="busy || isApplicant"
                   />
                 </label>
 
@@ -315,7 +321,7 @@
                     pattern="[0-9]{8}"
                     maxlength="8"
                     inputmode="numeric"
-                    [disabled]="busy"
+                    [disabled]="busy || isApplicant"
                   />
 
                   @if (
@@ -335,20 +341,26 @@
                     name="experience"
                     [(ngModel)]="draft.experience"
                     maxlength="150"
-                    [disabled]="busy"
+                    [disabled]="busy || isApplicant"
                   />
                 </label>
               }
             </div>
 
             <div class="form-actions">
-              <button
-                type="submit"
-                class="btn btn-primary"
-                [disabled]="busy || form.invalid"
-              >
-                {{ busy ? 'Guardando…' : 'Guardar cambios' }}
-              </button>
+              @if (isApplicant) {
+                <a class="btn btn-primary" routerLink="/postulante/informacion-personal">
+                  Ir a Información personal
+                </a>
+              } @else {
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  [disabled]="busy || form.invalid"
+                >
+                  {{ busy ? 'Guardando…' : 'Guardar cambios' }}
+                </button>
+              }
             </div>
           </section>
         </div>
