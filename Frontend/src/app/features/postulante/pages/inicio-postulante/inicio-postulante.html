@@ -1,25 +1,43 @@
 <div class="pagina">
-  <section class="hero">
-    <div class="hero__contenido">
-      <p class="hero__eyebrow">PORTAL DEL POSTULANTE</p>
-      <h1 class="hero__titulo">Hola, {{ nombre() }}. Tu próximo paso empieza aquí.</h1>
-      <p class="hero__texto">
-        Descubre oportunidades, sigue tu postulación y consulta cada actualización de tu proceso.
+  <header class="portal-hero portal-hero--postulante">
+    <div class="portal-hero-copy">
+      <span class="dashboard-eyebrow">Portal del Postulante · Clínica Las Palmeras</span>
+      <h1>
+        ¡Hola, {{ nombre() }}!
+        <span class="wave-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" />
+            <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" />
+            <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" />
+            <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+        </span>
+      </h1>
+      <p>
+        Gestiona tu información personal, postula a nuevas oportunidades y sigue en tiempo real cada etapa de tu proceso en Clínica Las Palmeras.
       </p>
-      <a class="hero__boton" routerLink="/postulante/vacantes">
-        <span>Ver vacantes</span>
-        <app-icono nombre="chevron" [tamano]="15" />
+      <a class="hero-action" routerLink="/postulante/vacantes">
+        Explorar vacantes <span aria-hidden="true">→</span>
       </a>
     </div>
 
-    <div class="hero__marco">
-      <img
-        src="images/postulante/doctor-hero.jpg"
-        alt="Doctora de Clínica Las Palmeras"
-        class="hero__imagen"
-      />
+    <div class="hero-visual" aria-hidden="true">
+      <div class="hero-visual__panel">
+        <span class="hero-visual__ring hero-visual__ring--outer"></span>
+        <span class="hero-visual__ring hero-visual__ring--inner"></span>
+        <div class="hero-visual__badge">
+          <app-icono nombre="estetoscopio" [tamano]="52" />
+        </div>
+        <div class="hero-visual__bars">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
     </div>
-  </section>
+    <span class="hero-decoration" aria-hidden="true"></span>
+  </header>
 
   <section class="resumen">
     @for (t of tarjetas(); track t.etiqueta) {
@@ -42,30 +60,38 @@
     <article class="tarjeta">
       <header class="panel__cabecera">
         <div>
-          <h2 class="panel__titulo">Tu proceso actual</h2>
-          @if (proceso(); as p) {
-            <p class="panel__subtitulo">{{ p.puesto }}</p>
+          <h2 class="panel__titulo">Estado de tu postulación</h2>
+          @if (postulacionActual(); as p) {
+            <p class="panel__subtitulo">{{ p.role }}</p>
           }
         </div>
-        <a class="panel__enlace" routerLink="/postulante/mis-postulaciones">
-          <span>Ver progreso</span>
+        <a class="panel__enlace" routerLink="/postulante/informacion-personal">
+          <span>Ver detalle</span>
           <app-icono nombre="chevron" [tamano]="15" />
         </a>
       </header>
 
-      @if (proceso(); as p) {
+      @if (postulacionActual(); as p) {
         <div class="estado">
           <span class="estado__icono">
             <app-icono nombre="grafico" [tamano]="22" />
           </span>
           <div class="estado__datos">
-            <p class="estado__etiqueta">Estado actual</p>
-            <p class="estado__valor">{{ etapas[p.etapaActual] }}</p>
-            <p class="estado__nota">Te notificaremos cuando haya una actualización.</p>
+            <p class="estado__etiqueta">Etapa: {{ etapaDeEstado(p.status, p.statusBeforeRejection) }}</p>
+            <p class="estado__valor">{{ p.status }}</p>
+            <p class="estado__nota">
+              @if (p.status === 'Rechazado' && p.rejectionReason) {
+                {{ p.rejectionReason }}
+              } @else {
+                Te notificaremos cuando haya una actualización en tu proceso.
+              }
+            </p>
           </div>
         </div>
       } @else {
-        <p class="panel__vacio">Aún no tienes postulaciones activas. Explora las vacantes disponibles.</p>
+        <p class="panel__vacio">
+          Aún no tienes postulaciones activas. Completa tu información personal y explora las vacantes disponibles.
+        </p>
       }
     </article>
 
@@ -73,7 +99,7 @@
       <header class="panel__cabecera">
         <div>
           <h2 class="panel__titulo">Vacantes recomendadas</h2>
-          <p class="panel__subtitulo">Según tu perfil profesional</p>
+          <p class="panel__subtitulo">Oportunidades vigentes en la clínica</p>
         </div>
         <a class="panel__enlace" routerLink="/postulante/vacantes">
           <span>Ver todas</span>

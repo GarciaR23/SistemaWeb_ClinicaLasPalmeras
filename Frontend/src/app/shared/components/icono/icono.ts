@@ -99,12 +99,32 @@ import { Component, input } from '@angular/core';
       @case ('file') {
         <path d="M6 2h8l4 4v16H6zM14 2v5h5M9 13h6M9 17h6" />
       }
+      @case ('phone') {
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" />
+      }
+      @case ('mail') {
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      }
       @case ('plus') {
         <path d="M12 5v14M5 12h14" />
       }
       @case ('cross') {
         <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z" />
         <path d="M12 7v10M7 12h10" />
+      }
+      @case ('video') {
+        <rect x="2" y="6" width="14" height="12" rx="2" />
+        <path d="m16 10 6-3v10l-6-3Z" />
+      }
+      @case ('link') {
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      }
+      @case ('award') {
+        <circle cx="12" cy="9" r="6" />
+        <path d="m9.5 9 1.7 1.7 3.3-3.4" />
+        <path d="M8.5 14 7 22l5-2.5L17 22l-1.5-8" />
       }
       @default {
         <circle cx="12" cy="12" r="9" />

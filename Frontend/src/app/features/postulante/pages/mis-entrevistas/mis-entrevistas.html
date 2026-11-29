@@ -5,83 +5,187 @@
     <span class="contador-badge">{{ entrevistas().length }} programadas</span>
   </div>
 
-  @for (e of entrevistas(); track e.id) {
-    <article class="tarjeta entrevista">
-      <!-- Bloque fecha calendario -->
-      <div class="entrevista__calendario-badge">
-        <span class="cal-mes">{{ obtenerMes(e.fecha) }}</span>
-        <span class="cal-dia">{{ obtenerDia(e.fecha) }}</span>
-      </div>
-
-      <div class="entrevista__contenido">
-        <div class="entrevista__encabezado">
-          <div>
-            <span class="entrevista__etiqueta">Entrevista programada</span>
-            <h2>{{ e.puesto }}</h2>
-          </div>
-          <span
-            class="entrevista__modalidad-badge"
-            [class.virtual]="e.modalidad.toLowerCase().includes('virtual')"
-          >
-            {{ e.modalidad }}
-          </span>
+  <div class="entrevistas-layout">
+    <div class="entrevistas-sidebar">
+      <aside class="tarjeta calendar-card" aria-label="Calendario de entrevistas">
+        <div class="calendar-heading">
+          <button type="button" class="icon-button" aria-label="Mes anterior" (click)="cambiarMes(-1)">
+            ‹
+          </button>
+          <h2>{{ etiquetaMes() }}</h2>
+          <button type="button" class="icon-button" aria-label="Mes siguiente" (click)="cambiarMes(1)">
+            ›
+          </button>
         </div>
 
-        <div class="entrevista__datos">
-          <div class="dato-chip">
-            <span class="dato-chip__icono"><app-icono nombre="calendario" [tamano]="16" /></span>
-            <div>
-              <small>Fecha</small>
-              <strong>{{ e.fecha | date: 'EEEE, d \'de\' MMMM' }}</strong>
-            </div>
-          </div>
-
-          <div class="dato-chip">
-            <span class="dato-chip__icono"><app-icono nombre="grafico" [tamano]="16" /></span>
-            <div>
-              <small>Hora de citación</small>
-              <strong>{{ e.hora }} hrs</strong>
-            </div>
-          </div>
-
-          <div class="dato-chip dato-chip--lugar">
-            <span class="dato-chip__icono"><app-icono nombre="ubicacion" [tamano]="16" /></span>
-            <div>
-              <small>Ubicación / Medio</small>
-              <strong>{{ e.lugar }}</strong>
-            </div>
-          </div>
+        <div class="calendar-weekdays" aria-hidden="true">
+          @for (day of diasSemana; track $index) {
+            <span>{{ day }}</span>
+          }
         </div>
 
-        <footer class="entrevista__acciones">
-          <button type="button" class="btn-accion" (click)="agendarGoogle(e)">
-            <app-icono nombre="calendario" [tamano]="15" />
-            <span>Añadir a Google Calendar</span>
-          </button>
-          <button type="button" class="btn-accion btn-accion--secundario" (click)="copiarLugar(e)">
-            <app-icono [nombre]="copiadoId() === e.id ? 'check' : 'documento'" [tamano]="15" />
-            <span>{{ copiadoId() === e.id ? '¡Copiado al portapapeles!' : 'Copiar información' }}</span>
-          </button>
-        </footer>
-      </div>
-    </article>
-  } @empty {
-    <app-estado-vacio
-      icono="calendario"
-      titulo="No tienes entrevistas próximas"
-      descripcion="Cuando tu postulación pase a la etapa de entrevista, te asignaremos un horario y lo verás aquí."
-    />
-  }
+        <div class="calendar-days">
+          @for (day of diasCalendario(); track day.key) {
+            <button
+              type="button"
+              class="calendar-day"
+              [class.outside]="!day.currentMonth"
+              [class.selected]="fechaSeleccionada() === day.key"
+              [class.today]="esHoy(day.key)"
+              [class.has-items]="fechasConEntrevista().has(day.key)"
+              [attr.aria-pressed]="fechaSeleccionada() === day.key"
+              (click)="seleccionarDia(day)"
+            >
+              {{ day.day }}
+            </button>
+          }
+        </div>
 
-  <section class="tarjeta aviso-consejos">
-    <div class="aviso-consejos__icono">
-      <app-icono nombre="check" [tamano]="20" />
+        <div class="calendar-legend">
+          <span class="legend-dot" aria-hidden="true"></span>
+          <span>Día con entrevista</span>
+        </div>
+
+        @if (fechaSeleccionada()) {
+          <button type="button" class="boton boton--sm" (click)="fechaSeleccionada.set('')">
+            Ver todas las entrevistas
+          </button>
+        }
+      </aside>
+
+      <article class="tarjeta ayuda-card">
+        <div class="ayuda-card__fila">
+          <div class="ayuda-card__icono" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+            </svg>
+          </div>
+          <div class="ayuda-card__texto">
+            <h3>¿Necesitas ayuda?</h3>
+            <p>Si tienes dudas o deseas reprogramar tu cita, contáctanos.</p>
+            <a class="ayuda-card__btn" routerLink="/postulante/ayuda">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              <span>Soporte</span>
+            </a>
+          </div>
+        </div>
+      </article>
     </div>
-    <div class="aviso-consejos__texto">
-      <strong>Recomendaciones para tus entrevistas</strong>
-      <p>
-        Para entrevistas presenciales, te sugerimos llegar con 10 minutos de anticipación portando tu DNI físico. Si es virtual, asegúrate de contar con buena conexión a internet y un ambiente iluminado.
-      </p>
+
+    <div class="entrevistas-lista">
+      @for (e of entrevistas(); track e.id) {
+        <article class="tarjeta entrevista-card">
+          <div class="entrevista__calendario-badge">
+            <span class="cal-mes">{{ obtenerMes(e.fecha) }}</span>
+            <span class="cal-dia">{{ obtenerDia(e.fecha) }}</span>
+          </div>
+
+          <div class="entrevista__contenido">
+            <div class="entrevista__encabezado">
+              <div class="entrevista__titulos">
+                <span class="entrevista__etiqueta">ENTREVISTA PROGRAMADA</span>
+                <h2>{{ e.puesto }}</h2>
+              </div>
+              <span
+                class="entrevista__modalidad-badge"
+                [class.virtual]="esVirtual(e)"
+              >
+                {{ e.modalidad }}
+              </span>
+            </div>
+
+            <div class="entrevista__datos-fila">
+              <div class="dato-chip">
+                <span class="dato-chip__icono"><app-icono nombre="calendario" [tamano]="16" /></span>
+                <div class="dato-chip__texto">
+                  <small>Fecha</small>
+                  <strong>{{ fechaLarga(e.fecha) }}</strong>
+                </div>
+              </div>
+
+              <div class="dato-chip">
+                <span class="dato-chip__icono"><app-icono nombre="grafico" [tamano]="16" /></span>
+                <div class="dato-chip__texto">
+                  <small>Hora de citación</small>
+                  <strong>{{ e.hora }} hrs</strong>
+                </div>
+              </div>
+
+              @if (esVirtual(e)) {
+                <div class="dato-chip">
+                  <span class="dato-chip__icono"><app-icono nombre="documento" [tamano]="16" /></span>
+                  <div class="dato-chip__texto">
+                    <small>Enlace de reunión</small>
+                    <strong>
+                      <a [href]="e.lugar" target="_blank" rel="noopener noreferrer" class="enlace-reunion">
+                        {{ e.lugar }}
+                      </a>
+                    </strong>
+                  </div>
+                </div>
+              } @else {
+                <div class="dato-chip">
+                  <span
+                    class="dato-chip__icono dato-chip__icono--mapa"
+                    title="Pasa el cursor para ver el mapa"
+                    (mouseenter)="abrirMapa(e.lugar)"
+                    (click)="abrirMapa(e.lugar)"
+                  >
+                    <app-icono nombre="ubicacion" [tamano]="16" />
+                  </span>
+                  <div class="dato-chip__texto">
+                    <small>Ubicación presencial</small>
+                    <strong>{{ e.lugar }}</strong>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <footer class="entrevista__pie">
+              <p class="entrevista__rec-inline">
+                <app-icono nombre="check" [tamano]="14" />
+                <span>{{ recomendacionEntrevista(e) }}</span>
+              </p>
+
+              <button type="button" class="btn-calendario" (click)="agendarCalendario(e)">
+                <app-icono nombre="calendario" [tamano]="16" />
+                <span>Google calendar</span>
+              </button>
+            </footer>
+          </div>
+        </article>
+      } @empty {
+        <app-estado-vacio
+          icono="calendario"
+          [titulo]="fechaSeleccionada() ? 'Sin entrevistas para esta fecha' : 'No tienes entrevistas próximas'"
+          [descripcion]="fechaSeleccionada() ? 'Selecciona otro día en el calendario o vuelve a ver todas tus entrevistas.' : 'Cuando tu postulación pase a la etapa de entrevista, te asignaremos un horario y lo verás aquí.'"
+        />
+      }
     </div>
-  </section>
+  </div>
 </div>
+
+@if (lugarMapa(); as lugar) {
+  <app-modal [title]="'Ubicación · ' + lugar" [wide]="true" (close)="cerrarMapa()">
+    <div class="mapa-modal">
+      <p class="mapa-modal__dir">Clínica Las Palmeras · {{ lugar }}</p>
+      @if (mapEmbedUrl(); as mapUrl) {
+        <iframe
+          class="mapa-modal__frame"
+          [src]="mapUrl"
+          title="Mapa de ubicación de entrevista"
+          loading="lazy"
+        ></iframe>
+      }
+      <div class="mapa-modal__acciones">
+        <button type="button" class="boton" (click)="cerrarMapa()">Cerrar</button>
+        <a class="boton boton--primario" [href]="mapsLink(lugar)" target="_blank" rel="noopener noreferrer">
+          Abrir mapa externo
+        </a>
+      </div>
+    </div>
+  </app-modal>
+}

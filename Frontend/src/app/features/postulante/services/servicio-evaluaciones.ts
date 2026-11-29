@@ -1,25 +1,36 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
+import { Session } from '../../../core/services/sesion';
+import { ApplicantsService } from '../../recursos-humanos/services/servicio-postulantes';
+import { HealthService } from '../../recursos-humanos/services/servicio-resultados-medicos';
 import { Evaluacion } from '../models/evaluacion';
 
 @Injectable({ providedIn: 'root' })
 export class ServicioEvaluaciones {
-  private readonly _lista = signal<Evaluacion[]>([
-    {
-      id: 1,
-      tipo: 'Evaluación médica prelaboral',
-      fecha: '2026-11-12',
-      hora: '09:30',
-      sede: 'Sede Central - Consultorio 2',
-      indicaciones: 'Presentarse 15 minutos antes. Llevar DNI y botella de agua.',
-    },
-    {
-      id: 2,
-      tipo: 'Examen de aptitud ocupacional',
-      fecha: '2026-11-20',
-      hora: '11:00',
-      sede: 'Sede Norte - Salud Ocupacional',
-      indicaciones: 'Acudir en ayunas y portar la orden emitida por el área de selección.',
-    },
-  ]);
-  readonly lista = this._lista.asReadonly();
+  private readonly session = inject(Session);
+  private readonly applicants = inject(ApplicantsService);
+  private readonly health = inject(HealthService);
+
+  readonly lista = computed<Evaluacion[]>(() => {
+    const email = this.session.user()?.email?.toLowerCase();
+    if (!email) return [];
+
+    const misIds = new Set(
+      this.applicants
+        .candidates()
+        .filter((c) => c.email.toLowerCase() === email)
+        .map((c) => c.id),
+    );
+
+    return this.health
+      .appointments()
+      .filter((a) => misIds.has(a.applicationId))
+      .map((a) => ({
+        id: a.id,
+        tipo: a.type ?? 'Evaluación médica ocupacional',
+        fecha: a.date ?? '',
+        hora: a.time ?? '',
+        sede: a.site ?? a.place ?? '',
+        indicaciones: a.recommendations?.trim() ?? '',
+      }));
+  });
 }

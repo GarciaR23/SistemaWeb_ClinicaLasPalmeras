@@ -15,4 +15,5 @@ export class TarjetaVacante {
   readonly yaPostulado = input(false);
   readonly postular = output<Vacante>();
   readonly verDetalle = output<Vacante>();
+  readonly verUbicacion = output<Vacante>();
 }

@@ -140,9 +140,9 @@
             (click)="toggleNotifications()"
           >
             <app-icon name="bell" [size]="22" />
-            @if (session.role() === 'applicant' && notificacionesService.hayNoLeidas()) {
+            @if (hasRecruitmentNotifications && notifications.hasUnread()) {
               <span class="notif-badge" aria-label="Notificaciones no leídas">
-                {{ notificacionesService.noLeidas() }}
+                {{ notifications.unreadCount() }}
               </span>
             }
           </button>
@@ -207,9 +207,9 @@
             </a>
           }
 
-          @if (isRrhh) {
+          @if (hasHelp) {
             <a
-              routerLink="/recursos-humanos/ayuda"
+              [routerLink]="accountBase + '/ayuda'"
               (click)="closePanels()"
             >
               <app-icon name="help" [size]="18" />
@@ -241,24 +241,35 @@
           <div class="notifications-panel__header">
             <div class="notifications-panel__title-box">
               <h2>Notificaciones</h2>
-              @if (session.role() === 'applicant' && notificacionesService.hayNoLeidas()) {
-                <span class="badge-unread">{{ notificacionesService.noLeidas() }} nuevas</span>
+              @if (hasRecruitmentNotifications && notifications.hasUnread()) {
+                <span class="badge-unread">{{ notifications.unreadCount() }} nuevas</span>
               }
             </div>
-            @if (session.role() === 'applicant' && notificacionesService.hayNoLeidas()) {
-              <button
-                type="button"
-                class="mark-all-btn"
-                (click)="notificacionesService.marcarTodas()"
-              >
-                Marcar leídas
-              </button>
-            }
+            <div class="notifications-panel__actions">
+              @if (hasRecruitmentNotifications && notifications.hasUnread()) {
+                <button
+                  type="button"
+                  class="mark-all-btn"
+                  (click)="notifications.markAllRead()"
+                >
+                  Marcar leídas
+                </button>
+              }
+              @if (hasRecruitmentNotifications && notifications.forCurrentUser().length) {
+                <button
+                  type="button"
+                  class="mark-all-btn mark-all-btn--clear"
+                  (click)="notifications.clearForCurrentUser()"
+                >
+                  Limpiar
+                </button>
+              }
+            </div>
           </div>
 
-          @if (session.role() === 'applicant') {
+          @if (hasRecruitmentNotifications) {
             <div class="notifications-panel__body">
-              @for (n of notificacionesService.lista(); track n.id) {
+              @for (n of notifications.forCurrentUser(); track n.id) {
                 <div
                   class="notification-item"
                   [class.notification-item--unread]="!n.leida"
@@ -271,13 +282,24 @@
                     <app-icon [name]="n.leida ? 'check' : 'bell'" [size]="16" />
                   </span>
                   <div class="notification-item__content">
-                    <strong class="notification-item__title">{{ n.titulo }}</strong>
-                    <p class="notification-item__desc">{{ n.mensaje }}</p>
-                    <span class="notification-item__time">{{ n.fecha | date: 'dd/MM/yyyy' }}</span>
+                    <strong class="notification-item__title">{{ n.title || 'Actualización' }}</strong>
+                    <p class="notification-item__desc">{{ n.message || n.mensaje }}</p>
+                    @if (n.fecha) {
+                      <span class="notification-item__time">{{ n.fecha | date: 'dd/MM/yyyy' }}</span>
+                    }
                   </div>
                   @if (!n.leida) {
                     <span class="notification-item__dot" title="No leída"></span>
                   }
+                  <button
+                    type="button"
+                    class="notif-delete-btn"
+                    aria-label="Eliminar notificación"
+                    title="Eliminar notificación"
+                    (click)="$event.stopPropagation(); notifications.remove(n.id)"
+                  >
+                    <app-icon name="close" [size]="14" />
+                  </button>
                 </div>
               } @empty {
                 <div class="notifications-panel__empty">
@@ -287,16 +309,18 @@
               }
             </div>
 
-            <footer class="notifications-panel__footer">
-              <a
-                class="notifications-link"
-                routerLink="/postulante/notificaciones"
-                (click)="closePanels()"
-              >
-                <span>Ver todas las notificaciones</span>
-                <app-icon name="arrow" [size]="14" />
-              </a>
-            </footer>
+            @if (session.role() === 'applicant') {
+              <footer class="notifications-panel__footer">
+                <a
+                  class="notifications-link"
+                  routerLink="/postulante/notificaciones"
+                  (click)="closePanels()"
+                >
+                  <span>Ver todas las notificaciones</span>
+                  <app-icon name="arrow" [size]="14" />
+                </a>
+              </footer>
+            }
           } @else {
             <div class="notifications-panel__placeholder">
               <p>

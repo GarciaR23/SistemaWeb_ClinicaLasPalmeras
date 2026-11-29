@@ -9,12 +9,20 @@
       }
     </div>
 
-    @if (servicio.hayNoLeidas()) {
-      <button type="button" class="btn-marcar-todas" (click)="servicio.marcarTodas()">
-        <app-icono nombre="check" [tamano]="15" />
-        <span>Marcar todas como leídas</span>
-      </button>
-    }
+    <div class="encabezado__acciones">
+      @if (servicio.hayNoLeidas()) {
+        <button type="button" class="btn-marcar-todas" (click)="servicio.marcarTodas()">
+          <app-icono nombre="check" [tamano]="15" />
+          <span>Marcar todas como leídas</span>
+        </button>
+      }
+      @if (servicio.lista().length) {
+        <button type="button" class="btn-marcar-todas" (click)="servicio.limpiarTodas()">
+          <app-icono nombre="cruz" [tamano]="15" />
+          <span>Limpiar</span>
+        </button>
+      }
+    </div>
   </div>
 
   <!-- Filtros -->
@@ -76,6 +84,16 @@
             <span>Leída</span>
           </span>
         }
+
+        <button
+          type="button"
+          class="btn-eliminar-aviso"
+          title="Eliminar notificación"
+          aria-label="Eliminar notificación"
+          (click)="servicio.eliminar(n.id)"
+        >
+          <app-icono nombre="cruz" [tamano]="14" />
+        </button>
       </li>
     } @empty {
       <app-estado-vacio

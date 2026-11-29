@@ -5,4 +5,5 @@ export interface Evaluacion {
   hora: string;
   sede: string;
   indicaciones: string; // solo indicaciones administrativas autorizadas
+  ordenUrl?: string;
 }

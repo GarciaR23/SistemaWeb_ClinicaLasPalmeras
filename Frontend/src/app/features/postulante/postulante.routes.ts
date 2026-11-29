@@ -7,6 +7,13 @@ export const RUTAS: Routes = [
       import('./pages/inicio-postulante/inicio-postulante').then((m) => m.InicioPostulante),
   },
   {
+    path: 'informacion-personal',
+    loadComponent: () =>
+      import('./pages/informacion-personal/informacion-personal').then(
+        (m) => m.InformacionPersonal,
+      ),
+  },
+  {
     path: 'vacantes',
     loadComponent: () => import('./pages/vacantes/vacantes').then((m) => m.Vacantes),
   },
@@ -14,11 +21,6 @@ export const RUTAS: Routes = [
     path: 'vacantes/:id',
     loadComponent: () =>
       import('./pages/detalle-vacante/detalle-vacante').then((m) => m.DetalleVacante),
-  },
-  {
-    path: 'mis-postulaciones',
-    loadComponent: () =>
-      import('./pages/mis-postulaciones/mis-postulaciones').then((m) => m.MisPostulaciones),
   },
   {
     path: 'mis-entrevistas',
@@ -31,13 +33,26 @@ export const RUTAS: Routes = [
       import('./pages/mis-evaluaciones/mis-evaluaciones').then((m) => m.MisEvaluaciones),
   },
   {
-    path: 'mis-documentos',
-    loadComponent: () =>
-      import('./pages/mis-documentos/mis-documentos').then((m) => m.MisDocumentos),
-  },
-  {
     path: 'notificaciones',
     loadComponent: () =>
       import('./pages/notificaciones/notificaciones').then((m) => m.Notificaciones),
+  },
+  {
+    path: 'cuenta',
+    data: { mode: 'account' },
+    loadComponent: () =>
+      import('../recursos-humanos/pages/cuenta/cuenta').then((m) => m.AccountPage),
+  },
+  {
+    path: 'configuracion',
+    loadComponent: () =>
+      import('../recursos-humanos/pages/configuracion/configuracion').then(
+        (m) => m.Configuracion,
+      ),
+  },
+  {
+    path: 'ayuda',
+    loadComponent: () =>
+      import('./pages/ayuda/ayuda').then((m) => m.AyudaPostulante),
   },
 ];
