@@ -9,11 +9,11 @@ export class VacanciesService {
   private store = inject(LocalStore);
   private api = inject(ApiClient);
   readonly vacancies = signal<Vacancy[]>(
-    environment.demoMode ? this.store.read('vacancies', DEMO_VACANCIES) : [],
+    !environment.backendVacancies ? this.store.read('vacancies', DEMO_VACANCIES) : [],
   );
   async load() {
-    if (!environment.demoMode) {
-      const state = await this.api.request<{ vacancies: Vacancy[] }>('/state');
+    if (environment.backendVacancies) {
+      const state = {vacancies: await this.api.request<Vacancy[]>('/vacantes')};
       this.vacancies.set(state.vacancies);
     }
   }
@@ -22,7 +22,7 @@ export class VacanciesService {
     this.vacancies.set(items);
   }
   async create(data: Omit<Vacancy, 'id' | 'published' | 'status'>) {
-    if (!environment.demoMode) {
+    if (environment.backendVacancies) {
       await this.api.request('/vacantes', 'POST', data);
       await this.load();
       return;
@@ -33,7 +33,7 @@ export class VacanciesService {
     ]);
   }
   async status(id: number, status: Vacancy['status']) {
-    if (!environment.demoMode) {
+    if (environment.backendVacancies) {
       await this.api.request('/vacantes/' + id, 'PATCH', { status });
       await this.load();
       return;

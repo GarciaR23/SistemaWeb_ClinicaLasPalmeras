@@ -1,3 +1,4 @@
+import { ApiClient } from '../../../../core/services/cliente-api';
 import { Component, inject, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -106,9 +107,9 @@ export class DetalleResultado implements OnInit {
       .toUpperCase();
   }
 
+  private readonly remoteApi = inject(ApiClient);
   get editable(): boolean {
     return (
-      environment.demoMode &&
       this.candidate?.status === 'Evaluado' &&
       (!this.submittedAt || this.editingSubmitted)
     );
@@ -164,9 +165,6 @@ export class DetalleResultado implements OnInit {
       return 'La revisión ya fue registrada.';
     }
 
-    if (!environment.demoMode) {
-      return 'El envío todavía no está conectado al backend.';
-    }
 
     if (!this.hasInterviewResult) {
       return 'Selecciona el resultado de la entrevista.';
@@ -202,11 +200,11 @@ export class DetalleResultado implements OnInit {
             'evaluation-final-reviews',
             {},
           )
-        : {};
+        : { [String(this.id)]: await this.remoteApi.request<FinalReview>(`/postulaciones/${this.id}/revision`) };
 
       const saved = savedReviews[String(this.id)];
 
-      if (saved) {
+      if (saved?.submittedAt) {
         this.result = saved.interviewResult;
         this.notes = saved.interviewNotes;
         this.medicalResult = saved.medicalConclusion;
@@ -272,7 +270,7 @@ export class DetalleResultado implements OnInit {
     this.onResultChange();
   }
 
-  submitReview(): void {
+  async submitReview(): Promise<void> {
     if (this.busy || !this.canSubmit) return;
 
     this.error = '';
@@ -281,12 +279,7 @@ export class DetalleResultado implements OnInit {
 
     try {
       const wasSubmitted = Boolean(this.submittedAt);
-      const reviews = this.store.read<
-        Record<string, FinalReview>
-      >(
-        'evaluation-final-reviews',
-        {},
-      );
+
 
       const review: FinalReview = {
         interviewResult: this.result,
@@ -296,17 +289,14 @@ export class DetalleResultado implements OnInit {
         submittedAt: new Date().toISOString(),
       };
 
-      this.store.write('evaluation-final-reviews', {
-        ...reviews,
-        [String(this.id)]: review,
-      });
+      await this.remoteApi.request(`/postulaciones/${this.id}/revision`, 'PUT', review);
 
       this.notes = review.interviewNotes;
       this.medicalResult = review.medicalConclusion;
       this.medicalNotes = review.medicalNotes ?? '';
       this.submittedAt = review.submittedAt;
       this.editingSubmitted = false;
-      this.feedback.show('success', wasSubmitted ? 'Resultados actualizados' : 'Revisión registrada', wasSubmitted ? 'Los cambios quedaron guardados en este navegador.' : 'El resultado quedó enviado a revisión final.');
+      this.feedback.show('success', wasSubmitted ? 'Resultados actualizados' : 'Revisión registrada', wasSubmitted ? 'Los cambios quedaron guardados en el servidor.' : 'El resultado quedó enviado a revisión final.');
     } catch {
       this.error =
         'No se pudo guardar la revisión. Inténtalo nuevamente.';

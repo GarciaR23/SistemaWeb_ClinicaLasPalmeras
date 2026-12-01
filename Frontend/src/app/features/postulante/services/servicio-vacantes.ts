@@ -1,7 +1,8 @@
+
 import { Injectable, computed, inject } from '@angular/core';
 import { VacanciesService } from '../../recursos-humanos/services/servicio-vacantes';
 import { Modalidad, Vacante } from '../models/vacante';
-import { VACANTES_DEMOSTRACION } from '../models/vacantes-demostracion';
+import { imagenPredeterminadaVacante } from '../../../core/utils/imagen-vacante';
 
 @Injectable({ providedIn: 'root' })
 export class ServicioVacantes {
@@ -12,27 +13,38 @@ export class ServicioVacantes {
       .vacancies()
       .filter((v) => v.status === 'Publicada');
 
-    if (!publicadas.length) return VACANTES_DEMOSTRACION;
-
     return publicadas.map((v) => {
-      const demo = VACANTES_DEMOSTRACION.find(
-        (d) => d.id === v.id || d.titulo.toLowerCase() === v.title.toLowerCase(),
-      );
+
       return {
         id: v.id,
         titulo: v.title,
         area: v.area,
         sede: v.location,
-        fechaPublicacion: demo?.fechaPublicacion ?? '2026-08-18',
+        fechaPublicacion: this.normalizarFecha(v.published),
         modalidad: (['Presencial', 'Remoto', 'Híbrido'].includes(v.modality)
           ? v.modality
           : 'Presencial') as Modalidad,
         descripcion: v.description,
         requisitos: v.requirements,
-        imagen: demo?.imagen,
+        imagen: v.imageUrl || imagenPredeterminadaVacante(v.title, v.area),
       };
     });
   });
+
+  private normalizarFecha(fecha: string): string {
+    if (!fecha) {
+      return '';
+    }
+
+    const partes = fecha.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+
+    if (partes) {
+      const [, dia, mes, anio] = partes;
+      return `${anio}-${mes}-${dia}`;
+    }
+
+    return fecha;
+  }
 
   obtener(id: number): Vacante | undefined {
     return this.lista().find((v) => v.id === id);

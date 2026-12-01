@@ -1,3 +1,4 @@
+import { ApiClient } from '../../../core/services/cliente-api';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { LocalStore } from '../../../core/services/almacenamiento-local';
 import { Notifications } from '../../../core/services/notificaciones';
@@ -39,6 +40,9 @@ export class ServicioPerfilPostulante {
   private readonly applicants = inject(ApplicantsService, { optional: true });
 
   private readonly _version = signal(0);
+  private readonly api = inject(ApiClient);
+  private readonly remote = signal<PerfilPostulante | null>(null);
+  async load(): Promise<void> { this.remote.set(await this.api.request<PerfilPostulante>('/perfil')); }
 
   private storageKey(): string {
     const email = this.session.user()?.email?.toLowerCase() || 'anonimo';
@@ -53,7 +57,8 @@ export class ServicioPerfilPostulante {
   readonly perfil = computed<PerfilPostulante>(() => {
     this._version();
     const user = this.session.user();
-    const saved = this.store.read<PerfilPostulante | null>(this.storageKey(), null);
+    const cached = this.remote();
+    const saved = cached?.correo === user?.email ? cached : null;
     const email = saved?.correo || user?.email || '';
     const syncedPhoto = saved?.photoUrl?.trim()
       ? saved.photoUrl
@@ -97,13 +102,9 @@ export class ServicioPerfilPostulante {
     this.solicitudesActualizacion().some((s) => s.estado === 'Pendiente de revisión'),
   );
 
-  guardar(datos: PerfilPostulante): void {
-    this.store.write(this.storageKey(), datos, false);
-    if (datos.photoUrl?.trim()) {
-      syncProfilePhotoByEmail(this.store, datos.correo, datos.photoUrl);
-      void this.applicants?.load();
-    }
-    this._version.update((v) => v + 1);
+  async guardar(datos: PerfilPostulante): Promise<void> {
+    await this.api.request('/perfil', 'PUT', datos);
+    await this.load();
   }
 
   solicitarActualizacion(campos: string[], detalle?: string): void {

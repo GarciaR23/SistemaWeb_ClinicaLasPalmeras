@@ -323,7 +323,7 @@
               <span>{{ imageLoading ? 'Cargando imagen…' : imageFileName ? 'Cambiar imagen' : 'Cargar imagen' }}</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 hidden
                 [disabled]="busy || imageLoading"
                 (change)="onImageFileSelected($event)"

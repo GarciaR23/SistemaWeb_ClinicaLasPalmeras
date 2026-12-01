@@ -35,7 +35,7 @@ export class PreferencesService {
             exam: true,
             candidate: false,
           })
-        : await this.api.request<Preferences>('/cuenta/preferencias'),
+        : { ...this.preferences(), ...await this.api.request<Partial<Preferences>>('/cuenta/preferencias') },
     );
   }
   async save(value: Preferences) {
