@@ -200,6 +200,7 @@ export class ApplicantsService {
   }
 
   async requestDocuments(id: number, requirements: string[]): Promise<void> {
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'request', requirements}); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -239,6 +240,7 @@ export class ApplicantsService {
     docId: string,
     file: CandidateDocument,
   ): Promise<void> {
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'attach', docId, file}); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -268,6 +270,7 @@ export class ApplicantsService {
   }
 
   async submitRequestedDocuments(id: number): Promise<void> {
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'submit'}); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -297,6 +300,7 @@ export class ApplicantsService {
     docId: string,
     fileIndex: number,
   ): Promise<void> {
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'remove', docId, fileIndex}); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -328,6 +332,7 @@ export class ApplicantsService {
     decision: 'Aceptado' | 'Rechazado',
     rejectionReason?: string,
   ): Promise<void> {
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'review', docId, decision, rejectionReason}); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 

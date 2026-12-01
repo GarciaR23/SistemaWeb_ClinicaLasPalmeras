@@ -104,9 +104,7 @@ export class HealthService {
     recommendations?: string,
   ): Promise<void> {
     if (!environment.demoMode) {
-      throw new Error(
-        'La programación de exámenes todavía no está conectada al backend.',
-      );
+      await this.api.request('/salud/citas','POST',{applicationId, date, time, site, type, recommendations}); await this.load(); await this.applicants.load(); return;
     }
 
     const candidate = this.applicants

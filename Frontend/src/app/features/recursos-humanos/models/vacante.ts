@@ -9,4 +9,5 @@ export type Vacancy = {
   status: 'Publicada' | 'Pausada' | 'Cerrada';
   description: string;
   requirements: string[];
+  imageUrl?: string | null;
 };
