@@ -1,10 +1,10 @@
 {
   "name": "sistema-clinica-las-palmeras",
-  "version": "0.0.0",
+  "version": "3.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
+    "start": "node scripts/configurar-entorno.mjs && ng serve",
+    "build": "node scripts/configurar-entorno.mjs && ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -30,7 +30,8 @@
     "@angular/router": "^20.3.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zone.js": "~0.15.0"
+    "zone.js": "~0.15.0",
+    "@supabase/supabase-js": "^2.49.4"
   },
   "devDependencies": {
     "@angular/build": "^20.3.6",
