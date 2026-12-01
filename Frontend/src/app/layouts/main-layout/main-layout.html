@@ -1,50 +1,70 @@
-<div
-  class="app-shell"
-  [class.theme-dark]="
-    hasPortalTools && preferences.preferences().theme === 'dark'
-  "
-  [class.text-large]="
-    hasPortalTools && preferences.preferences().textSize === 'large'
-  "
-  [class.high-contrast]="
-    hasPortalTools && preferences.preferences().highContrast
-  "
->
+<div class="app-shell" [class.theme-dark]="
+    hasPortalTools &&
+    preferences.preferences().theme === 'dark'
+  " [class.text-large]="
+    hasPortalTools &&
+    preferences.preferences().textSize === 'large'
+  " [class.high-contrast]="
+    hasPortalTools &&
+    preferences.preferences().highContrast
+  ">
+
+  <!-- BIENVENIDA -->
+
   @if (bienvenidaVisible) {
-    <div class="welcome-overlay" role="status" aria-live="polite">
-      <div class="welcome-message">
-        <div class="welcome-person-wrap">
-          <img class="welcome-person" [src]="bienvenidaImagen" alt="" />
-          <span class="welcome-orbit welcome-orbit--one"></span>
-          <span class="welcome-orbit welcome-orbit--two"></span>
-        </div>
-        <div class="welcome-copy">
-          <span class="welcome-check"><app-icon name="check" [size]="24" /></span>
-          <small>ACCESO SEGURO · {{ roleLabel }}</small>
-          <strong>¡Qué gusto tenerte aquí!</strong>
-          <p>{{ bienvenidaTexto }}</p>
-          <span class="welcome-progress" aria-hidden="true"></span>
-        </div>
+
+  <div class="welcome-overlay" role="status" aria-live="polite">
+
+    <div class="welcome-message">
+
+      <div class="welcome-person-wrap">
+
+        <img class="welcome-person" [src]="bienvenidaImagen" alt="" />
+
+        <span class="welcome-orbit welcome-orbit--one"></span>
+
+        <span class="welcome-orbit welcome-orbit--two"></span>
+
       </div>
+
+      <div class="welcome-copy">
+
+        <span class="welcome-check">
+          <app-icon name="check" [size]="24" />
+        </span>
+
+        <small>ACCESO SEGURO · {{ roleLabel }}</small>
+
+        <strong>¡Qué gusto tenerte aquí!</strong>
+
+        <p>{{ bienvenidaTexto }}</p>
+
+        <span class="welcome-progress" aria-hidden="true"></span>
+
+      </div>
+
     </div>
+
+  </div>
+
   }
+
+  <!-- OVERLAY DEL MENÚ LATERAL -->
 
   @if (sidebarOpen) {
-    <button
-      type="button"
-      class="mobile-overlay"
-      aria-label="Cerrar menú lateral"
-      (click)="closeSidebar(true)"
-    ></button>
+
+  <button type="button" class="mobile-overlay" aria-label="Cerrar menú lateral" (click)="closeSidebar(true)"></button>
+
   }
 
-  <aside
-    id="menu-lateral"
-    class="sidebar"
-    [class.sidebar-open]="sidebarOpen"
-  >
+  <!-- MENÚ LATERAL -->
+
+  <aside id="menu-lateral" class="sidebar" [class.sidebar-open]="sidebarOpen">
+
     <div class="sidebar-brand">
+
       <div class="logo">
+
         <span class="logo-mark">
           <app-icon name="cross" [size]="27" />
         </span>
@@ -53,292 +73,459 @@
           <span>CLÍNICA</span>
           <strong>LAS PALMERAS</strong>
         </div>
+
       </div>
 
-      <button
-        type="button"
-        class="sidebar-close"
-        aria-label="Cerrar menú"
-        (click)="closeSidebar(true)"
-      >
+      <button type="button" class="sidebar-close" aria-label="Cerrar menú" (click)="closeSidebar(true)">
         <app-icon name="close" />
       </button>
+
     </div>
 
     <nav class="sidebar-nav" aria-label="Menú principal">
+
       @for (item of items; track item.page) {
-        <a
-          [routerLink]="'/' + item.page"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{
+
+      <a [routerLink]="'/' + item.page" routerLinkActive="active" [routerLinkActiveOptions]="{
             exact: !item.page.includes('/')
-          }"
-          ariaCurrentWhenActive="page"
-          (click)="closeSidebar()"
-        >
-          <app-icon [name]="item.icon" />
-          <span>{{ item.label }}</span>
-        </a>
+          }" ariaCurrentWhenActive="page" (click)="closeSidebar()">
+
+        <app-icon [name]="item.icon" />
+
+        <span>{{ item.label }}</span>
+
+      </a>
+
       }
+
     </nav>
 
+    <!-- PERFIL INFERIOR -->
+
     @if (hasPortalTools) {
-      <a
-        class="profile-card"
-        [routerLink]="accountBase + '/cuenta'"
-        (click)="closeSidebar()"
-      >
-        <span class="avatar">{{ initials }}</span>
 
-        <span class="profile-information">
-          <strong>{{ session.user()?.name }}</strong>
-          <small>{{ roleLabel }}</small>
-        </span>
+    <a class="profile-card" [routerLink]="accountBase + '/cuenta'" (click)="closeSidebar()">
 
-        <app-icon name="arrow" [size]="17" />
-      </a>
+      <span class="avatar">
+        {{ initials }}
+      </span>
+
+      <span class="profile-information">
+
+        <strong>{{ session.user()?.name }}</strong>
+
+        <small>{{ roleLabel }}</small>
+
+      </span>
+
+      <app-icon name="arrow" [size]="17" />
+
+    </a>
+
     } @else {
-      <div class="profile-card">
-        <span class="avatar">{{ initials }}</span>
 
-        <span class="profile-information">
-          <strong>{{ session.user()?.name }}</strong>
-          <small>{{ roleLabel }}</small>
-        </span>
-      </div>
+    <div class="profile-card">
+
+      <span class="avatar">
+        {{ initials }}
+      </span>
+
+      <span class="profile-information">
+
+        <strong>{{ session.user()?.name }}</strong>
+
+        <small>{{ roleLabel }}</small>
+
+      </span>
+
+    </div>
+
     }
+
   </aside>
 
+  <!-- CONTENIDO PRINCIPAL -->
+
   <div class="app-main">
+
     <header class="topbar">
-      <button
-        #menuButton
-        type="button"
-        class="icon-btn menu-toggle"
-        aria-label="Abrir menú"
-        aria-controls="menu-lateral"
-        [attr.aria-expanded]="sidebarOpen"
-        (click)="openSidebar()"
-      >
+
+      <!-- BOTÓN MENÚ -->
+
+      <button #menuButton type="button" class="icon-btn menu-toggle" aria-label="Abrir menú"
+        aria-controls="menu-lateral" [attr.aria-expanded]="sidebarOpen" (click)="openSidebar()">
+
         <app-icon name="menu" [size]="23" />
+
       </button>
 
       <strong class="topbar-title">
         Clínica Las Palmeras
       </strong>
 
+      <!-- ACCIONES DEL HEADER -->
+
       <div class="top-actions">
 
         @if (hasPortalTools) {
-          <button
-            #notificationsButton
-            type="button"
-            class="icon-btn notif-toggle"
-            aria-label="Notificaciones"
-            aria-controls="panel-notificaciones"
-            [attr.aria-expanded]="notificationsOpen"
-            (click)="toggleNotifications()"
-          >
-            <app-icon name="bell" [size]="22" />
-            @if (hasRecruitmentNotifications && notifications.hasUnread()) {
-              <span class="notif-badge" aria-label="Notificaciones no leídas">
-                {{ notifications.unreadCount() }}
-              </span>
-            }
-          </button>
+
+        <button #notificationsButton type="button" class="icon-btn notif-toggle" aria-label="Notificaciones"
+          aria-controls="panel-notificaciones" [attr.aria-expanded]="notificationsOpen" (click)="toggleNotifications()">
+
+          <app-icon name="bell" [size]="22" />
+
+          @if (
+          hasRecruitmentNotifications &&
+          notifications.hasUnread()
+          ) {
+
+          <span class="notif-badge" aria-label="Notificaciones no leídas">
+
+            {{ notifications.unreadCount() }}
+
+          </span>
+
+          }
+
+        </button>
+
         }
 
-        <button
-          #profileButton
-          type="button"
-          class="header-avatar"
-          aria-label="Abrir menú de perfil"
-          aria-controls="panel-perfil"
-          [attr.aria-expanded]="profileOpen"
-          (click)="toggleProfile()"
-        >
+        <!-- AVATAR DEL USUARIO -->
+
+        <button #profileButton type="button" class="header-avatar" aria-label="Abrir menú de perfil"
+          aria-controls="panel-perfil" [attr.aria-expanded]="profileOpen" (click)="toggleProfile()">
+
           {{ initials }}
+
         </button>
+
       </div>
 
+      <!-- OVERLAY DE PANELES -->
+
       @if (profileOpen || notificationsOpen) {
-        <button
-          type="button"
-          class="panel-overlay"
-          aria-label="Cerrar panel"
-          (click)="closePanels()"
-        ></button>
+
+      <button type="button" class="panel-overlay" aria-label="Cerrar panel" (click)="closePanels()"></button>
+
       }
+
+      <!-- MENÚ DE PERFIL -->
 
       @if (profileOpen) {
-        <section
-          id="panel-perfil"
-          class="header-panel profile-dropdown"
-          aria-label="Opciones de la cuenta"
-        >
-          <div class="dropdown-user">
-            <strong>{{ session.user()?.name }}</strong>
-            <small>{{ roleLabel }}</small>
-          </div>
 
-          @if (hasPortalTools) {
-            <a
-              [routerLink]="accountBase + '/cuenta'"
-              (click)="closePanels()"
-            >
-              <app-icon name="user" [size]="18" />
+      <section id="panel-perfil" class="header-panel profile-dropdown" aria-label="Opciones de la cuenta">
 
-              <span>
-                <strong>Mi cuenta</strong>
-                <small>Información personal</small>
-              </span>
-            </a>
+        <div class="dropdown-user">
 
-            <a
-              [routerLink]="accountBase + '/configuracion'"
-              (click)="closePanels()"
-            >
-              <app-icon name="settings" [size]="18" />
+          <strong>{{ session.user()?.name }}</strong>
 
-              <span>
-                <strong>Configuración</strong>
-                <small>Preferencias del sistema</small>
-              </span>
-            </a>
-          }
+          <small>{{ roleLabel }}</small>
 
-          @if (hasHelp) {
-            <a
-              [routerLink]="accountBase + '/ayuda'"
-              (click)="closePanels()"
-            >
-              <app-icon name="help" [size]="18" />
+        </div>
 
-              <span>
-                <strong>Ayuda</strong>
-                <small>Guías y preguntas frecuentes</small>
-              </span>
-            </a>
-          }
+        @if (hasPortalTools) {
 
-          <button
-            type="button"
-            class="logout-button"
-            (click)="logout()"
-          >
-            <app-icon name="logout" [size]="18" />
-            Cerrar sesión
-          </button>
-        </section>
+        <!-- MI CUENTA -->
+
+        <a [routerLink]="accountBase + '/cuenta'" (click)="closePanels()">
+
+          <app-icon name="user" [size]="18" />
+
+          <span>
+            <strong>Mi cuenta</strong>
+            <small>Información personal</small>
+          </span>
+
+        </a>
+
+        <!-- CAMBIAR CONTRASEÑA -->
+
+        <a routerLink="/cambiar-contrasena" (click)="closePanels()">
+
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0">
+
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+
+            <path d="M12 15v2" />
+
+          </svg>
+
+          <span>
+            <strong>Cambiar contraseña</strong>
+            <small>Seguridad de la cuenta</small>
+          </span>
+
+        </a>
+
+        <!-- CONFIGURACIÓN -->
+
+        <a [routerLink]="accountBase + '/configuracion'" (click)="closePanels()">
+
+          <app-icon name="settings" [size]="18" />
+
+          <span>
+            <strong>Configuración</strong>
+            <small>Preferencias del sistema</small>
+          </span>
+
+        </a>
+
+        }
+
+        <!-- AYUDA -->
+
+        @if (hasHelp) {
+
+        <a [routerLink]="accountBase + '/ayuda'" (click)="closePanels()">
+
+          <app-icon name="help" [size]="18" />
+
+          <span>
+            <strong>Ayuda</strong>
+            <small>Guías y preguntas frecuentes</small>
+          </span>
+
+        </a>
+
+        }
+
+        <!-- CERRAR SESIÓN -->
+
+        <button type="button" class="logout-button" (click)="logout()">
+
+          <app-icon name="logout" [size]="18" />
+
+          Cerrar sesión
+
+        </button>
+
+      </section>
+
       }
+
+      <!-- PANEL DE NOTIFICACIONES -->
 
       @if (notificationsOpen) {
-        <section
-          id="panel-notificaciones"
-          class="header-panel notifications-panel"
-          aria-label="Notificaciones"
-        >
-          <div class="notifications-panel__header">
-            <div class="notifications-panel__title-box">
-              <h2>Notificaciones</h2>
-              @if (hasRecruitmentNotifications && notifications.hasUnread()) {
-                <span class="badge-unread">{{ notifications.unreadCount() }} nuevas</span>
-              }
-            </div>
-            <div class="notifications-panel__actions">
-              @if (hasRecruitmentNotifications && notifications.hasUnread()) {
-                <button
-                  type="button"
-                  class="mark-all-btn"
-                  (click)="notifications.markAllRead()"
-                >
-                  Marcar leídas
-                </button>
-              }
-              @if (hasRecruitmentNotifications && notifications.forCurrentUser().length) {
-                <button
-                  type="button"
-                  class="mark-all-btn mark-all-btn--clear"
-                  (click)="notifications.clearForCurrentUser()"
-                >
-                  Limpiar
-                </button>
-              }
-            </div>
+
+      <section id="panel-notificaciones" class="header-panel notifications-panel" aria-label="Notificaciones">
+
+        <!-- ENCABEZADO -->
+
+        <div class="notifications-panel__header">
+
+          <div class="notifications-panel__title-box">
+
+            <h2>Notificaciones</h2>
+
+            @if (
+            hasRecruitmentNotifications &&
+            notifications.hasUnread()
+            ) {
+
+            <span class="badge-unread">
+
+              {{ notifications.unreadCount() }} nuevas
+
+            </span>
+
+            }
+
           </div>
 
-          @if (hasRecruitmentNotifications) {
-            <div class="notifications-panel__body">
-              @for (n of notifications.forCurrentUser(); track n.id) {
-                <div
-                  class="notification-item"
-                  [class.notification-item--unread]="!n.leida"
-                  (click)="onNotificationClick(n)"
-                  role="button"
-                  tabindex="0"
-                  (keydown.enter)="onNotificationClick(n)"
-                >
-                  <span class="notification-item__icon" [class.unread]="!n.leida">
-                    <app-icon [name]="n.leida ? 'check' : 'bell'" [size]="16" />
-                  </span>
-                  <div class="notification-item__content">
-                    <strong class="notification-item__title">{{ n.title || 'Actualización' }}</strong>
-                    <p class="notification-item__desc">{{ n.message || n.mensaje }}</p>
-                    @if (n.fecha) {
-                      <span class="notification-item__time">{{ n.fecha | date: 'dd/MM/yyyy' }}</span>
-                    }
-                  </div>
-                  @if (!n.leida) {
-                    <span class="notification-item__dot" title="No leída"></span>
-                  }
-                  <button
-                    type="button"
-                    class="notif-delete-btn"
-                    aria-label="Eliminar notificación"
-                    title="Eliminar notificación"
-                    (click)="$event.stopPropagation(); notifications.remove(n.id)"
-                  >
-                    <app-icon name="close" [size]="14" />
-                  </button>
-                </div>
-              } @empty {
-                <div class="notifications-panel__empty">
-                  <app-icon name="bell" [size]="28" />
-                  <p>No tienes notificaciones pendientes.</p>
-                </div>
+          <div class="notifications-panel__actions">
+
+            @if (
+            hasRecruitmentNotifications &&
+            notifications.hasUnread()
+            ) {
+
+            <button type="button" class="mark-all-btn" (click)="notifications.markAllRead()">
+
+              Marcar leídas
+
+            </button>
+
+            }
+
+            @if (
+            hasRecruitmentNotifications &&
+            notifications.forCurrentUser().length
+            ) {
+
+            <button type="button" class="mark-all-btn mark-all-btn--clear"
+              (click)="notifications.clearForCurrentUser()">
+
+              Limpiar
+
+            </button>
+
+            }
+
+          </div>
+
+        </div>
+
+        @if (hasRecruitmentNotifications) {
+
+        <!-- LISTADO DE NOTIFICACIONES -->
+
+        <div class="notifications-panel__body">
+
+          @for (
+          n of notifications.forCurrentUser();
+          track n.id
+          ) {
+
+          <div class="notification-item" [class.notification-item--unread]="!n.leida" (click)="onNotificationClick(n)"
+            role="button" tabindex="0" (keydown.enter)="onNotificationClick(n)" (keydown.space)="
+                    $event.preventDefault();
+                    onNotificationClick(n)
+                  ">
+
+            <span class="notification-item__icon" [class.unread]="!n.leida">
+
+              <app-icon [name]="n.leida ? 'check' : 'bell'" [size]="16" />
+
+            </span>
+
+            <div class="notification-item__content">
+
+              <strong class="notification-item__title">
+
+                {{ n.title || 'Actualización' }}
+
+              </strong>
+
+              <p class="notification-item__desc">
+
+                {{ n.message || n.mensaje }}
+
+              </p>
+
+              @if (n.fecha) {
+
+              <span class="notification-item__time">
+
+                {{
+                n.fecha |
+                date:'dd/MM/yyyy · HH:mm':'-0500'
+                }}
+
+              </span>
+
               }
+
             </div>
 
-            @if (session.role() === 'applicant') {
-              <footer class="notifications-panel__footer">
-                <a
-                  class="notifications-link"
-                  routerLink="/postulante/notificaciones"
-                  (click)="closePanels()"
-                >
-                  <span>Ver todas las notificaciones</span>
-                  <app-icon name="arrow" [size]="14" />
-                </a>
-              </footer>
+            @if (!n.leida) {
+
+            <span class="notification-item__dot" title="No leída"></span>
+
             }
-          } @else {
-            <div class="notifications-panel__placeholder">
-              <p>
-                Aquí se mostrarán las alertas cuando conectemos
-                el servicio de notificaciones.
-              </p>
-            </div>
+
+            <button type="button" class="notif-delete-btn" aria-label="Eliminar notificación"
+              title="Eliminar notificación" (click)="
+                      $event.stopPropagation();
+                      notifications.remove(n.id)
+                    " (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()">
+
+              <app-icon name="close" [size]="14" />
+
+            </button>
+
+          </div>
+
+          } @empty {
+
+          <!-- ESTADO VACÍO -->
+
+          <div class="notifications-panel__empty">
+
+            <app-icon name="bell" [size]="28" />
+
+            <p>No tienes notificaciones pendientes.</p>
+
+          </div>
+
           }
-        </section>
+
+        </div>
+
+        <!-- ACCESO AL MÓDULO CORRESPONDIENTE -->
+
+        @if (session.role() === 'applicant') {
+
+        <footer class="notifications-panel__footer">
+
+          <a class="notifications-link" routerLink="/postulante/notificaciones" (click)="closePanels()">
+
+            <span>Ver todas las notificaciones</span>
+
+            <app-icon name="arrow" [size]="14" />
+
+          </a>
+
+        </footer>
+
+        }
+
+        @if (session.role() === 'health') {
+
+        <footer class="notifications-panel__footer">
+
+          <a class="notifications-link" routerLink="/salud-ocupacional/solicitudes" (click)="closePanels()">
+
+            <span>Ver solicitudes médicas</span>
+
+            <app-icon name="arrow" [size]="14" />
+
+          </a>
+
+        </footer>
+
+        }
+
+        } @else {
+
+        <div class="notifications-panel__placeholder">
+
+          <app-icon name="bell" [size]="28" />
+
+          <p>
+            No hay un servicio de notificaciones
+            habilitado para este perfil.
+          </p>
+
+        </div>
+
+        }
+
+      </section>
+
       }
+
     </header>
 
+    <!-- CONTENIDO DE CADA MÓDULO -->
+
     <main class="content">
+
       <router-outlet />
+
     </main>
 
+    <!-- ASISTENTE VIRTUAL -->
+
     @if (hasPortalTools) {
-      <app-asistente [perfil]="assistantProfile" />
+
+    <app-asistente [perfil]="assistantProfile" />
+
     }
+
   </div>
+
 </div>

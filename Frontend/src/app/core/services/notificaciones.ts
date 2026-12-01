@@ -65,6 +65,7 @@ export class Notifications {
   }
 
   markRead(id: number): void {
+    if (!environment.demoMode) { void this.api.request(`/notificaciones/${id}`, 'PATCH').then(() => this.load()).catch(console.error); return; }
     if (!environment.demoMode) return;
     const updated = this._all().map((n) => (n.id === id ? { ...n, leida: true } : n));
     this.store.write('notifications', updated, false);
@@ -72,6 +73,7 @@ export class Notifications {
   }
 
   markAllRead(): void {
+    if (!environment.demoMode) { void this.api.request('/notificaciones', 'PATCH').then(() => this.load()).catch(console.error); return; }
     const user = this.session.user();
     if (!environment.demoMode || !user) return;
     const updated = this._all().map((n) =>
@@ -82,6 +84,7 @@ export class Notifications {
   }
 
   remove(id: number): void {
+    if (!environment.demoMode) { void this.api.request(`/notificaciones/${id}`, 'DELETE').then(() => this.load()).catch(console.error); return; }
     if (!environment.demoMode) return;
     const updated = this._all().filter((n) => n.id !== id);
     this.store.write('notifications', updated, false);
@@ -89,6 +92,7 @@ export class Notifications {
   }
 
   clearForCurrentUser(): void {
+    if (!environment.demoMode) { void this.api.request('/notificaciones', 'DELETE').then(() => this.load()).catch(console.error); return; }
     const user = this.session.user();
     if (!environment.demoMode || !user) return;
     const updated = this._all().filter((n) => !this.matchesUser(n, user));

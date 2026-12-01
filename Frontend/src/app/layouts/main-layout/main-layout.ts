@@ -1,3 +1,7 @@
+import { ApplicantsService } from '../../features/recursos-humanos/services/servicio-postulantes';
+import { InterviewsService } from '../../features/recursos-humanos/services/servicio-entrevistas';
+import { HealthService } from '../../features/recursos-humanos/services/servicio-resultados-medicos';
+import { ServicioPerfilPostulante } from '../../features/postulante/services/servicio-perfil';
 import {
   Component,
   ElementRef,
@@ -126,7 +130,12 @@ export class LayoutPrincipal implements OnInit {
     return role ? fotos[role] : fotos.applicant;
   }
 
+  private readonly applicantsRemote = inject(ApplicantsService);
+  private readonly interviewsRemote = inject(InterviewsService);
+  private readonly healthRemote = inject(HealthService);
+  private readonly profileRemote = inject(ServicioPerfilPostulante);
   async ngOnInit(): Promise<void> {
+    if (this.session.role() === 'applicant') { await Promise.allSettled([this.applicantsRemote.load(), this.interviewsRemote.load(), this.healthRemote.load(), this.profileRemote.load()]); }
     if (!this.hasPortalTools) return;
 
     if (sessionStorage.getItem('mostrar-bienvenida') === 'true') {
@@ -135,7 +144,7 @@ export class LayoutPrincipal implements OnInit {
     }
 
     try {
-      await this.preferences.load();
+      await Promise.all([this.preferences.load(), this.notifications.load()]);
     } catch {
       // Se conservan las preferencias predeterminadas.
     }
@@ -173,13 +182,40 @@ export class LayoutPrincipal implements OnInit {
   }
 
   toggleNotifications(): void {
+
     this.profileOpen = false;
-    this.notificationsOpen = !this.notificationsOpen;
+
+    this.notificationsOpen =
+      !this.notificationsOpen;
+
+    if (
+      this.notificationsOpen &&
+      this.hasRecruitmentNotifications
+    ) {
+
+      void this.notifications.load().catch(error => {
+
+        console.error(
+          'Error al cargar las notificaciones:',
+          error
+        );
+
+      });
+
+    }
+
   }
 
   get hasRecruitmentNotifications(): boolean {
+
     const role = this.session.role();
-    return role === 'applicant' || role === 'rrhh' || role === 'health' || role === 'admin';
+
+    return (
+      role === 'rrhh' ||
+      role === 'applicant' ||
+      role === 'health'
+    );
+
   }
 
   onNotificationClick(notif: PortalNotification): void {
