@@ -3,6 +3,7 @@
     <div>
       <span class="eyebrow">Coordinación ocupacional</span>
       <h1>Solicitudes recibidas</h1>
+      <p class="vista-descripcion">Revisa y programa las solicitudes derivadas por Recursos Humanos.</p>
     </div>
   </header>
 
@@ -24,6 +25,16 @@
   @if (loading) {
     <p class="tarjeta empty" role="status">Cargando solicitudes…</p>
   } @else {
+    <div class="vista-resumen" role="group" aria-label="Vista de solicitudes">
+      <button type="button" class="tarjeta vista-opcion" [class.activa]="vista === 'nuevas'" [attr.aria-pressed]="vista === 'nuevas'" (click)="cambiarVista('nuevas')">
+        <span class="vista-icono"><app-icon name="clock" [size]="22" /></span>
+        <span><small>Nuevas solicitudes</small><strong>{{ totalNuevas }}</strong></span>
+      </button>
+      <button type="button" class="tarjeta vista-opcion" [class.activa]="vista === 'gestionadas'" [attr.aria-pressed]="vista === 'gestionadas'" (click)="cambiarVista('gestionadas')">
+        <span class="vista-icono gestion"><app-icon name="calendar" [size]="22" /></span>
+        <span><small>Solicitudes gestionadas</small><strong>{{ totalGestionadas }}</strong></span>
+      </button>
+    </div>
     <div class="barra-busqueda" role="search" aria-label="Buscar solicitudes">
       <label class="buscador" for="buscar-solicitud">
         <app-icon name="search" [size]="18" />
@@ -63,6 +74,14 @@
     </div>
 
     <div class="solicitudes-stack">
+      <div class="vista-toolbar">
+        <div class="vista-tabs" role="group" aria-label="Cambiar listado">
+          <button type="button" [class.activa]="vista === 'nuevas'" [attr.aria-pressed]="vista === 'nuevas'" (click)="cambiarVista('nuevas')">Nuevas solicitudes <span>{{ totalNuevas }}</span></button>
+          <button type="button" [class.activa]="vista === 'gestionadas'" [attr.aria-pressed]="vista === 'gestionadas'" (click)="cambiarVista('gestionadas')">Gestionadas <span>{{ totalGestionadas }}</span></button>
+        </div>
+        <label class="vista-tamano">Filas <select [(ngModel)]="pageSize" (ngModelChange)="resetPages()"><option [ngValue]="5">5</option><option [ngValue]="10">10</option><option [ngValue]="20">20</option></select></label>
+      </div>
+      @if (vista === 'nuevas') {
       <section class="tarjeta tabla-card tabla-card--pendientes" aria-labelledby="titulo-por-programar">
         <header class="tabla-card__header">
           <div class="tabla-card__title-group">
@@ -192,6 +211,7 @@
         }
       </section>
 
+      } @else {
       <section class="tarjeta tabla-card tabla-card--programadas" aria-labelledby="titulo-programadas">
         <header class="tabla-card__header">
           <div class="tabla-card__title-group">
@@ -199,7 +219,7 @@
               <app-icon name="calendar" [size]="18" />
             </span>
             <div>
-              <h2 id="titulo-programadas">Solicitudes programadas</h2>
+              <h2 id="titulo-programadas">Solicitudes gestionadas</h2>
               <p>Exámenes ya agendados o realizados</p>
             </div>
           </div>
@@ -320,6 +340,7 @@
           </nav>
         }
       </section>
+      }
     </div>
   }
 </div>
@@ -350,6 +371,7 @@
       </header>
 
       <div class="offcanvas-body">
+        @if (vista === 'gestionadas') {
         <div class="offcanvas-group">
           <label class="offcanvas-label" for="offcanvas-sol-estado">Estado</label>
           <div class="select-wrap">
@@ -360,7 +382,6 @@
               (ngModelChange)="resetPages()"
             >
               <option value="todas">Todos los estados</option>
-              <option value="Pendiente">Pendiente</option>
               <option value="Programada">Programada</option>
               <option value="Realizada">Realizada</option>
             </select>
@@ -370,6 +391,7 @@
           </div>
         </div>
 
+        }
         <div class="offcanvas-group">
           <label class="offcanvas-label" for="offcanvas-sol-tipo">Tipo de evaluación</label>
           <div class="select-wrap">
@@ -410,6 +432,7 @@
           </div>
         </div>
 
+        @if (vista === 'gestionadas') {
         <div class="offcanvas-group">
           <label class="offcanvas-label" for="offcanvas-sol-sede">Sede programada</label>
           <div class="select-wrap">
@@ -429,12 +452,13 @@
             </svg>
           </div>
         </div>
+        }
       </div>
 
       <footer class="offcanvas-footer">
         <button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button>
         <button type="button" class="btn btn-primary" (click)="filtrosAbiertos = false">
-          Ver {{ filtradas.length }} {{ filtradas.length === 1 ? 'solicitud' : 'solicitudes' }}
+          Ver {{ totalVista }} {{ totalVista === 1 ? 'solicitud' : 'solicitudes' }}
         </button>
       </footer>
     </aside>
