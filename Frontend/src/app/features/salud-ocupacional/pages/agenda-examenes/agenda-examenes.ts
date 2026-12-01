@@ -1,7 +1,8 @@
+import { VisorPdf } from '../../components/visor-pdf/visor-pdf';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { Feedback } from '../../../../core/services/feedback';
 import {
@@ -47,12 +48,13 @@ const FOTO_SEDE_RESPALDO = 'images/salud-ocupacional/banner-salud.jpg';
 @Component({
   selector: 'app-agenda-examenes',
   standalone: true,
-  imports: [FormsModule, RouterLink, Icon, Modal, AvatarPostulante],
+  imports: [FormsModule, RouterLink, Icon, Modal, AvatarPostulante, VisorPdf],
   templateUrl: './agenda-examenes.html',
   styleUrl: './agenda-examenes.scss',
 })
 export class AgendaExamenes implements OnInit {
   readonly servicio = inject(ServicioSaludOcupacional);
+  private readonly route = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly feedback = inject(Feedback);
 
@@ -74,6 +76,37 @@ export class AgendaExamenes implements OnInit {
   busy = false;
   error = '';
   notice = '';
+  sedeFiltro = 'todas';
+  estadoFiltro = 'todos';
+  busqueda = '';
+  filtrosAbiertos = false;
+
+  get filtrosActivosCount(): number {
+    return Number(this.sedeFiltro !== 'todas') + Number(this.estadoFiltro !== 'todos');
+  }
+  cerrarFiltros(): void { this.filtrosAbiertos = false; }
+
+
+  get citasVisibles(): CitaAgenda[] {
+    const texto = this.busqueda.trim().toLowerCase();
+    return this.citas.filter(c =>
+      (this.sedeFiltro === 'todas' || c.sede === this.sedeFiltro) &&
+      (this.estadoFiltro === 'todos' || c.estadoAtencion === this.estadoFiltro) &&
+      (!texto || `${c.nombre} ${c.puesto}`.toLowerCase().includes(texto))
+    );
+  }
+
+  limpiarFiltros(): void {
+    this.sedeFiltro = 'todas';
+    this.estadoFiltro = 'todos';
+    this.busqueda = '';
+  }
+
+  irHoy(): void { this.irAFecha(claveFecha(new Date())); }
+
+  citaVencida(cita: CitaAgenda): boolean {
+    return new Date(`${this.fecha}T${cita.hora}:00`).getTime() <= Date.now();
+  }
   modalError = '';
 
   sedeSeleccionada: Sede | null = null;
@@ -161,6 +194,8 @@ export class AgendaExamenes implements OnInit {
   async ngOnInit(): Promise<void> {
     try {
       await this.servicio.cargar();
+      const fechaSolicitada=this.route.snapshot.queryParamMap.get('fecha');
+      if(fechaSolicitada && /^\d{4}-\d{2}-\d{2}$/.test(fechaSolicitada)) { this.irAFecha(fechaSolicitada); return; }
       if (this.citas.length === 0) {
         const destino =
           this.proximaFecha ??
@@ -299,16 +334,20 @@ export class AgendaExamenes implements OnInit {
     this.abrirInasistencia(cita);
   }
 
-  empezarAtencion(cita: CitaAgenda): void {
-    this.citaEnAtencion = cita;
-    this.apartados = this.servicio
-      .obtenerApartados(cita.applicationId)
-      .map((a) => ({ ...a }));
-    this.apartadoActivo = 0;
-    this.conclusion = 'Apto';
-    this.observacion = '';
-    this.confirmandoEnvio = false;
-    this.modalError = '';
+  async empezarAtencion(cita: CitaAgenda): Promise<void> {
+    if (this.busy || cita.estadoAtencion !== 'Pendiente' || !this.citaVencida(cita)) return;
+    this.busy = true;
+    this.error = '';
+    try {
+      this.apartados = await this.servicio.cargarApartados(cita.applicationId);
+      this.citaEnAtencion = cita;
+      this.apartadoActivo = 0;
+      this.conclusion = 'Apto';
+      this.observacion = '';
+      this.confirmandoEnvio = false;
+      this.modalError = '';
+    } catch(e) { this.error = e instanceof Error ? e.message : 'No se pudo cargar el expediente.'; }
+    finally { this.busy = false; }
   }
 
   seleccionarApartado(index: number): void {
@@ -330,48 +369,31 @@ export class AgendaExamenes implements OnInit {
     this.modalError = '';
   }
 
-  adjuntarArchivoApartado(index: number, event: Event): void {
+  async adjuntarArchivoApartado(index: number, event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-
-    this.modalError = '';
-    const reader = new FileReader();
-    reader.onload = () => {
-      const url = typeof reader.result === 'string' ? reader.result : '';
-      this.apartados = this.apartados.map((a, i) =>
-        i === index
-          ? {
-              ...a,
-              archivo: {
-                name: file.name,
-                url,
-                sizeBytes: file.size,
-              },
-            }
-          : a,
-      );
-      if (this.citaEnAtencion) {
-        this.servicio.guardarApartados(this.citaEnAtencion.applicationId, this.apartados);
-      }
-    };
-    reader.readAsDataURL(file);
+    const file = input.files?.[0]; input.value = '';
+    if (!file || this.busy || !this.citaEnAtencion) return;
+    this.busy = true; this.modalError = '';
+    try {
+      await this.servicio.informes.validarPdf(file);
+      this.apartados = this.apartados.map((a,i)=>i===index ? {...a, archivo:{name:file.name,url:'',sizeBytes:file.size,localFile:file}} : a);
+    } catch(e) { this.modalError=e instanceof Error?e.message:'PDF inválido.'; }
+    finally {this.busy=false;}
   }
 
   eliminarArchivoApartado(index: number): void {
-    this.apartados = this.apartados.map((a, i) =>
-      i === index ? { ...a, archivo: undefined } : a,
-    );
-    if (this.citaEnAtencion) {
-      this.servicio.guardarApartados(this.citaEnAtencion.applicationId, this.apartados);
-    }
+    if (this.busy) return;
+    this.apartados = this.apartados.map((a,i)=>i===index ? {...a,archivo:undefined}:a);
   }
 
-  guardarProgresoApartados(): void {
-    if (!this.citaEnAtencion) return;
-    this.servicio.guardarApartados(this.citaEnAtencion.applicationId, this.apartados);
-    this.notice = `Avance guardado para ${this.citaEnAtencion.nombre}.`;
+  async guardarProgresoApartados(): Promise<void> {
+    if (!this.citaEnAtencion || this.busy) return;
+    this.busy=true; this.modalError='';
+    try {
+      this.apartados = await this.servicio.persistirApartados(this.citaEnAtencion.applicationId,this.apartados);
+      this.feedback.show('success','Avance guardado','Los informes y comentarios se han guardado.');
+    } catch(e) {this.modalError=e instanceof Error?e.message:'No se pudo guardar el avance.';}
+    finally {this.busy=false;}
   }
 
   solicitarConfirmacionEnvio(): void {
@@ -419,6 +441,7 @@ export class AgendaExamenes implements OnInit {
   }
 
   abrirInasistencia(cita: CitaAgenda): void {
+    if (cita.estadoAtencion !== 'Pendiente' || !this.citaVencida(cita)) return;
     this.citaInasistencia = cita;
     this.motivoInasistencia = '';
     this.modalError = '';
