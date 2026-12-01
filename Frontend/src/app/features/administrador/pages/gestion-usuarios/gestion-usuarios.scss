@@ -844,3 +844,24 @@ button {
     opacity: 1;
   }
 }
+
+.avatar-vacio { display:grid; place-items:center; background:#e9eff6; color:#42617d; }
+.confirmacion-cuenta { display:grid; gap:14px; color:#22354a; }
+.confirmacion-cuenta h3,.confirmacion-cuenta p { margin:0; }
+.confirmacion-icono { display:grid; place-items:center; width:56px;height:56px;border-radius:50%;background:#e4f6ed;color:#16704a; }
+.credenciales-panel { display:grid; gap:8px; padding:16px; border:1px solid #dce4ec; border-radius:12px; background:#f7f9fc; }
+.credenciales-rol { justify-self:start; border-radius:20px; padding:5px 10px; background:#e5edf8; color:#234d80; font-size:12px;font-weight:600; }
+.credenciales-panel label { font-size:13px;font-weight:600;margin-top:6px; }
+.credencial-fila { display:flex;gap:6px;flex-wrap:wrap;align-items:center; }
+.credencial-fila input { flex:1 1 160px; min-width:0; border:1px solid #cad5e1;border-radius:7px;padding:10px;background:white;color:#22354a; }
+.credencial-fila button { flex:0 0 auto; }
+.credenciales-aviso { font-size:13px;line-height:1.5;color:#52677b; }
+
+.user-card__actions{flex-wrap:wrap;gap:8px}.acciones-usuario{width:100%;font-size:13px}.acciones-usuario summary{cursor:pointer;color:#173d63;padding:8px 0}.acciones-usuario div{display:grid;gap:6px}.clave-pendiente{font-size:12px;color:#855c15;background:#fff3d6;padding:7px;border-radius:6px}
+
+.reset-error { padding: 12px; border: 1px solid #b91c1c; border-radius: 8px; color: #991b1b; background: #fff1f2; overflow-wrap: anywhere; }
+
+/* Credenciales: evitar desbordamientos en pantallas pequeñas. */
+.credencial-fila { flex-wrap: wrap; }
+.credencial-fila input { min-width: 0; flex: 1 1 160px; }
+.credenciales-aviso { line-height: 1.5; }

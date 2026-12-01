@@ -93,7 +93,7 @@
                 tabindex="0"
                 [attr.aria-label]="usuario.name + ', ' + etiquetaRol(usuario.role)"
               >
-                @if (!fotosFallidas.has(usuario.id)) {
+                @if (usuario.photoUrl && !fotosFallidas.has(usuario.id)) {
                   <img
                     class="user-avatar-img"
                     [src]="fotoUsuario(usuario)"
@@ -145,7 +145,14 @@
             </div>
           </dl>
 
+          @if(usuario.requiereCambioContrasena){<p class="clave-pendiente">Cambio de contraseña pendiente</p>}
           <footer class="user-card__actions">
+            @if (usuario.role === 'rrhh' || usuario.role === 'health') {
+              <details class="acciones-usuario"><summary>Más acciones</summary><div>
+              <button type="button" class="btn btn-secondary" [disabled]="busyId !== null" (click)="abrirEdicion(usuario)">Editar información / foto</button>
+              <button type="button" class="btn btn-secondary" [disabled]="busyId !== null || !usuario.active" (click)="abrirReset(usuario)">Restablecer contraseña</button>
+              </div></details>
+            }
             <button
               type="button"
               class="btn btn-secondary user-card__btn"
@@ -296,7 +303,7 @@
 }
 
 @if (modalOpen) {
-  <app-modal title="Crear cuenta de trabajador" [wide]="true" (close)="closeCreate()">
+  <app-modal [title]="editando ? 'Editar trabajador' : 'Crear cuenta de trabajador'" [wide]="true" (close)="closeCreate()">
     <form #form="ngForm" class="create-form" (ngSubmit)="create(form)" novalidate>
       <p class="modal-note">
         Solo el personal autorizado puede asignar roles privilegiados.
@@ -307,20 +314,21 @@
       }
 
       <div class="photo-picker-row">
-        <img
-          class="photo-preview"
-          [src]="draft.photoUrl"
-          alt="Foto seleccionada del usuario"
-        />
+        @if (draft.photoUrl || editando?.photoUrl) {
+          <img class="photo-preview" [src]="draft.photoUrl || editando?.photoUrl || ''" alt="Foto seleccionada del usuario" />
+        } @else {
+          <span class="photo-preview avatar-vacio" aria-label="Sin fotografía"><app-icon name="user" [size]="28" /></span>
+        }
         <div class="photo-picker-controls">
           <span class="photo-picker-label">Foto de perfil</span>
+          <small>JPG, PNG o WebP · Máximo 2 MB</small>
           <div class="photo-picker-options">
             <label class="upload-photo-btn">
               <app-icon name="file" [size]="14" />
               Subir foto
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 hidden
                 [disabled]="saving"
                 (change)="onPhotoSelected($event)"
@@ -362,7 +370,7 @@
           Rol autorizado *
           <span class="field-control">
             <app-icon name="briefcase" [size]="16" />
-            <select name="role" [(ngModel)]="draft.role" [disabled]="saving">
+            <select name="role" [(ngModel)]="draft.role" [disabled]="saving || !!editando">
               @for (rol of rolesPrivilegiados; track rol.valor) {
                 <option [value]="rol.valor">{{ rol.etiqueta }}</option>
               }
@@ -380,7 +388,7 @@
             <input
               name="email"
               type="email"
-              [(ngModel)]="draft.email"
+              [(ngModel)]="draft.email" [readonly]="!!editando"
               #emailControl="ngModel"
               email
               placeholder="Se autogenera si se deja vacío"
@@ -456,10 +464,46 @@
           Cancelar
         </button>
 
-        <button type="submit" class="btn btn-primary" [disabled]="saving">
-          {{ saving ? 'Creando…' : 'Crear cuenta' }}
+        <button type="submit" class="btn btn-primary" [disabled]="saving || fotoCargando">
+          {{ saving ? 'Guardando…' : (editando ? 'Guardar cambios' : 'Crear cuenta') }}
         </button>
       </div>
     </form>
+  </app-modal>
+}
+
+@if (cuentaCreada; as resultado) {
+  <app-modal [title]="credencialRestablecida ? 'Contraseña restablecida' : 'Cuenta de trabajador creada'" [closable]="false" (close)="cerrarCredenciales()">
+    <div class="confirmacion-cuenta">
+      <div class="confirmacion-icono"><app-icon name="check" [size]="28" /></div>
+      <h3>{{credencialRestablecida ? 'Restablecimiento exitoso' : 'Registro exitoso'}}</h3>
+      <p>Las credenciales de <strong>{{ resultado.account.name }}</strong> están listas para su entrega segura.</p>
+      <div class="credenciales-panel">
+        <span class="credenciales-rol">{{ etiquetaRol(resultado.account.role) }}</span>
+        <label for="correo-creado">Correo de acceso</label>
+        <div class="credencial-fila"><input id="correo-creado" readonly [value]="resultado.account.email" /><button type="button" class="btn btn-secondary" (click)="copiarCredencial(resultado.account.email)">Copiar</button></div>
+        @if (resultado.temporaryPassword; as clave) {
+          <label for="clave-creada">{{ credencialRestablecida ? 'Nueva contraseña temporal' : 'Contraseña inicial' }}</label>
+          <div class="credencial-fila"><input id="clave-creada" readonly [type]="mostrarClave ? 'text' : 'password'" [value]="clave" autocomplete="off" /><button type="button" class="btn btn-secondary" (click)="mostrarClave = !mostrarClave">{{ mostrarClave ? 'Ocultar' : 'Mostrar' }}</button><button type="button" class="btn btn-secondary" (click)="copiarCredencial(clave)">Copiar</button></div>
+        }
+      </div>
+      <p class="credenciales-aviso">Comparte las credenciales por un canal seguro. La contraseña no volverá a mostrarse al cerrar esta ventana. El trabajador deberá cambiar esta contraseña en su próximo ingreso.</p>
+      @if (notice && credencialRestablecida) { <p class="reset-error" role="status">{{ notice }}</p> }
+      @if (avisoCopia) { <p role="status">{{ avisoCopia }}</p> }
+      <div class="modal-actions"><button class="btn btn-primary" type="button" (click)="cerrarCredenciales()">Finalizar</button></div>
+    </div>
+  </app-modal>
+}
+
+@if (resetUsuario; as usuario) {
+  <app-modal title="Restablecer contraseña" [closable]="busyId === null" (close)="cerrarReset()">
+    <p>Se generará una nueva contraseña temporal para <strong>{{ usuario.name }}</strong>. La anterior dejará de servir para iniciar sesión. Deberá cambiarla al ingresar.</p>
+    @if (errorReset) {
+      <p class="reset-error" role="alert">{{ errorReset }}</p>
+    }
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" [disabled]="busyId !== null" (click)="cerrarReset()">{{ errorReset ? 'Cerrar' : 'Cancelar' }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="busyId !== null || !!errorReset" (click)="confirmarReset()">{{ busyId !== null ? 'Procesando…' : 'Restablecer contraseña' }}</button>
+    </div>
   </app-modal>
 }
