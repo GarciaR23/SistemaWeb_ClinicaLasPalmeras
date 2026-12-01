@@ -1,0 +1,6 @@
+<button type="button" class="visor-btn" (click)="abrir()" [disabled]="cargando || !archivo" [attr.aria-expanded]="!!vista">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+  {{ cargando ? 'Abriendo…' : vista ? 'Ocultar PDF' : 'Ver PDF' }}
+</button>
+@if (error) { <p class="visor-error" role="alert">{{ error }}</p> }
+@if (vista) { <div class="visor-contenido"><iframe [src]="vista" title="Previsualización del informe PDF"></iframe></div> }
