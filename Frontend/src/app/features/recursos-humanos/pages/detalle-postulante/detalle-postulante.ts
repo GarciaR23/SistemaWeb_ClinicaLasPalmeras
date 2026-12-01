@@ -18,6 +18,7 @@ import { Feedback } from '../../../../core/services/feedback';
 import { LocalStore } from '../../../../core/services/almacenamiento-local';
 import { Notifications } from '../../../../core/services/notificaciones';
 import { ApartadoResultado } from '../../../salud-ocupacional/models/resultado-aptitud';
+import { ClienteSupabase } from '../../../../core/supabase/cliente-supabase';
 
 import {
   CandidateDocument,
@@ -36,6 +37,19 @@ type DetailModal =
   | 'evaluate'
   | 'schedule'
   | 'previewPdf';
+
+interface ApartadoMedicoSupabase {
+  id: string;
+  titulo: string;
+  comentario: string;
+  rrhhStatus?: 'Pendiente' | 'Aceptado' | 'Rechazado';
+  archivo?: {
+    name: string;
+    path: string;
+    bucket: string;
+    sizeBytes?: number;
+  };
+}
 
 @Component({
   selector: 'app-candidate-page',
@@ -61,6 +75,7 @@ export class CandidatePage implements OnInit {
   private readonly feedback = inject(Feedback);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly store = inject(LocalStore);
+  private readonly sb = inject(ClienteSupabase);
   private readonly notifications = inject(Notifications);
 
   private readonly route = inject(ActivatedRoute);
@@ -78,14 +93,14 @@ export class CandidatePage implements OnInit {
     Exclude<Status, 'Rechazado'>,
     number
   > = {
-    'En revisión': 1,
-    Preseleccionado: 2,
-    Entrevista: 3,
-    'Solicitud médica': 3,
-    'Examen médico': 4,
-    Evaluado: 4,
-    Contratado: 5,
-  };
+      'En revisión': 1,
+      Preseleccionado: 2,
+      Entrevista: 3,
+      'Solicitud médica': 3,
+      'Examen médico': 4,
+      Evaluado: 4,
+      Contratado: 5,
+    };
 
   modal: DetailModal = '';
   loading = true;
@@ -243,7 +258,7 @@ export class CandidatePage implements OnInit {
         this.score = this.evaluation.score;
         this.notes = this.evaluation.notes ?? '';
       }
-      this.loadMedicalSections();
+      await this.loadMedicalSections();
     } catch {
       this.error =
         'No se pudo cargar toda la información del perfil.';
@@ -296,14 +311,64 @@ export class CandidatePage implements OnInit {
 
     this.error = '';
 
+    // Validar motivo de rechazo
     if (status === 'Rechazado' && !this.reason.trim()) {
       this.error = 'Ingresa el motivo del rechazo.';
       return;
     }
 
+    // Validaciones para contratación
+    if (status === 'Contratado') {
+
+      if (this.candidate?.status !== 'Evaluado') {
+        this.error = 'La postulación debe estar evaluada.';
+        return;
+      }
+
+      if (!this.canFinalReview) {
+        this.error = 'Debes aceptar los cuatro apartados médicos.';
+        return;
+      }
+
+      if (!this.medicalSections.every(s => s.archivo?.url)) {
+        this.error = 'Todos los apartados deben tener un PDF.';
+        return;
+      }
+
+      if (!this.evaluation) {
+        this.error = 'No existe una evaluación de entrevista.';
+        return;
+      }
+
+      if (
+        !this.fitness ||
+        !['Apto', 'Apto con restricciones'].includes(
+          this.fitness.conclusion
+        )
+      ) {
+        this.error = 'Se requiere una aptitud médica favorable.';
+        return;
+      }
+    }
+
     this.busy = true;
 
     try {
+
+      if (status === 'Contratado') {
+
+        await this.sb.rpc('fn_guardar_revision', {
+          p_id: this.id,
+          p_datos: {
+            interviewResult: this.evaluation?.result,
+            interviewNotes: this.evaluation?.notes ?? '',
+            medicalConclusion: this.fitness?.conclusion,
+          },
+        });
+
+        console.log('Revisión final guardada correctamente');
+      }
+
       await this.service.status(
         this.id,
         status,
@@ -314,13 +379,36 @@ export class CandidatePage implements OnInit {
 
       this.modal = '';
       this.notice = 'Estado actualizado correctamente.';
-      this.feedback.show(status === 'Rechazado' ? 'rejection' : 'success', status === 'Rechazado' ? 'Postulación rechazada' : 'Etapa actualizada', `${this.candidate?.name ?? 'El postulante'} ${status === 'Rechazado' ? 'ya no continúa en esta convocatoria.' : `ahora está en ${status.toLowerCase()}.`}`);
+
+      this.feedback.show(
+        status === 'Rechazado' ? 'rejection' : 'success',
+
+        status === 'Contratado'
+          ? 'Contratación confirmada'
+          : status === 'Rechazado'
+            ? 'Postulación rechazada'
+            : 'Etapa actualizada',
+
+        status === 'Contratado'
+          ? `${this.candidate?.name ?? 'El postulante'} fue contratado correctamente.`
+          : status === 'Rechazado'
+            ? `${this.candidate?.name ?? 'El postulante'} ya no continúa en esta convocatoria.`
+            : `${this.candidate?.name ?? 'El postulante'} ahora está en ${status.toLowerCase()}.`,
+      );
+
     } catch (error) {
+
       this.error =
         error instanceof Error
           ? error.message
           : 'No se pudo actualizar.';
-      this.feedback.show('error', 'No se pudo actualizar el proceso', this.error);
+
+      this.feedback.show(
+        'error',
+        'No se pudo actualizar el proceso',
+        this.error,
+      );
+
     } finally {
       this.busy = false;
     }
@@ -346,15 +434,15 @@ export class CandidatePage implements OnInit {
   get canRequestMedical(): boolean {
     return Boolean(
       this.evaluation &&
-        this.evaluation.score >= 50 &&
-        this.evaluation.result !== 'DESAPROBADO',
+      this.evaluation.score >= 50 &&
+      this.evaluation.result !== 'DESAPROBADO',
     );
   }
 
   get mustRejectByScore(): boolean {
     return Boolean(
       this.evaluation &&
-        (this.evaluation.score < 50 || this.evaluation.result === 'DESAPROBADO'),
+      (this.evaluation.score < 50 || this.evaluation.result === 'DESAPROBADO'),
     );
   }
 
@@ -456,17 +544,63 @@ export class CandidatePage implements OnInit {
     this.modal = 'rejectDoc';
   }
 
-  private loadMedicalSections(): void {
-    const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
-      'medical-clinical-sections',
-      {},
-    );
-    this.medicalSections = mapa[String(this.id)] ?? [
+  private async loadMedicalSections(): Promise<void> {
+    this.medicalSections = [
       { id: 'apartado-1', titulo: 'Apartado 1', comentario: '' },
       { id: 'apartado-2', titulo: 'Apartado 2', comentario: '' },
       { id: 'apartado-3', titulo: 'Apartado 3', comentario: '' },
       { id: 'apartado-4', titulo: 'Apartado 4', comentario: '' },
     ];
+
+    // Prueba exclusiva para la postulación simulada.
+    if (this.id !== 1 || this.candidate?.status !== 'Evaluado') {
+      return;
+    }
+
+    try {
+      const apartados = await this.sb.rpc<ApartadoMedicoSupabase[]>(
+        'fn_rrhh_apartados_medicos_prueba',
+        { p_id: this.id },
+      );
+
+      for (const apartado of apartados) {
+        if (!apartado.archivo) continue;
+
+        const { data, error } = await this.sb.db.storage
+          .from(apartado.archivo.bucket)
+          .createSignedUrl(apartado.archivo.path, 600);
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        const documento: ApartadoResultado = {
+          id: apartado.id,
+          titulo: apartado.titulo,
+          comentario: apartado.comentario,
+          rrhhStatus: apartado.rrhhStatus,
+          archivo: {
+            name: apartado.archivo.name,
+            url: data.signedUrl,
+            sizeBytes: apartado.archivo.sizeBytes,
+          },
+        };
+
+        this.medicalSections = this.medicalSections.map((item) =>
+          item.id === documento.id ? documento : item,
+        );
+      }
+
+      console.log('Apartados médicos:', this.medicalSections);
+
+    } catch (error) {
+      console.error('Error al cargar los PDF médicos:', error);
+
+      this.error =
+        error instanceof Error
+          ? error.message
+          : 'No se pudieron cargar los PDF médicos.';
+    }
   }
 
   private saveMedicalSections(): void {
