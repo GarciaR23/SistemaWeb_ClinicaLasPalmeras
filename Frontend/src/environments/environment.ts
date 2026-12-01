@@ -1,1 +1,1 @@
-export const environment = { demoMode: true, apiBase: '/api' } as const;
+export const environment = { demoMode: false, backendVacancies: true } as const;
