@@ -3,11 +3,7 @@ import { Documento } from '../models/documento';
 
 @Injectable({ providedIn: 'root' })
 export class ServicioDocumentos {
-  private readonly _lista = signal<Documento[]>([
-    { id: 1, nombre: 'CV_Lucia_Torres.pdf', tamano: '2.4 MB', fecha: '2026-08-18' },
-    { id: 2, nombre: 'Titulo_Licenciatura_Enfermeria.pdf', tamano: '1.8 MB', fecha: '2026-08-18' },
-    { id: 3, nombre: 'Colegiatura_Certificada_CEP.pdf', tamano: '950 KB', fecha: '2026-08-19' },
-  ]);
+  private readonly _lista = signal<Documento[]>([]);
   readonly lista = this._lista.asReadonly();
 
   /** Devuelve false si el archivo no es PDF. */

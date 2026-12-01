@@ -27,6 +27,8 @@ export class InformacionPersonal {
   private readonly feedback = inject(Feedback);
   private readonly sanitizer = inject(DomSanitizer);
 
+  async ngOnInit(): Promise<void> { try { await this.perfilService.load(); this.borrador = this.crearBorrador(); this.editando.set(!this.perfilService.estaCompleto()); } catch(e) { this.error.set(String(e)); } }
+
   protected readonly perfil = this.perfilService.perfil;
   protected readonly estaCompleto = this.perfilService.estaCompleto;
   protected readonly solicitudesActualizacion = this.perfilService.solicitudesActualizacion;
@@ -278,7 +280,7 @@ export class InformacionPersonal {
     reader.readAsDataURL(archivo);
   }
 
-  protected guardarPerfil(form: NgForm): void {
+  protected async guardarPerfil(form: NgForm): Promise<void> {
     this.error.set('');
     this.exito.set('');
 
@@ -293,7 +295,7 @@ export class InformacionPersonal {
       return;
     }
 
-    this.perfilService.guardar({
+    try { await this.perfilService.guardar({
       ...this.borrador,
       nombre: this.borrador.nombre.trim(),
       correo: this.borrador.correo.trim().toLowerCase(),
@@ -306,6 +308,7 @@ export class InformacionPersonal {
       ubicacion: this.borrador.ubicacion.trim(),
     });
 
+    } catch (e) { this.error.set(String(e)); return; }
     this.editando.set(false);
     this.exito.set('Información personal y CV guardados correctamente.');
     this.feedback.show('success', 'Información guardada', 'Tus datos están listos para postular a las vacantes.');
@@ -330,16 +333,9 @@ export class InformacionPersonal {
     const campos = this.listaCamposSeleccionados;
     if (!campos.length) return;
 
-    this.perfilService.solicitarActualizacion(campos, this.detalleSolicitud);
+    this.error.set("Solicitud de actualización pendiente de integración en Supabase.");
     this.modalSolicitud.set('');
-    this.exito.set(
-      'Tu solicitud de actualización fue enviada y está pendiente de revisión antes de aplicar los cambios.',
-    );
-    this.feedback.show(
-      'success',
-      'Solicitud enviada',
-      'Debes esperar la revisión correspondiente antes de ver el cambio aplicado.',
-    );
+    return; // No simular una solicitud enviada.
   }
 
   protected archivosDocumento(doc: RequestedDocument): CandidateDocument[] {
@@ -424,4 +420,3 @@ export class InformacionPersonal {
     );
   }
 }
-
