@@ -7,8 +7,8 @@ import {
   iniciales,
 } from '../../../../core/utils/formato';
 import { Icon } from '../../../../shared/components/icono/icono';
-import { RegistroAuditoria } from '../../models/registro-auditoria';
 import { ServicioAuditoria } from '../../services/servicio-auditoria';
+import { RegistroAuditoria } from '../../models/registro-auditoria';
 
 interface EventoAuditoria {
   registro: RegistroAuditoria;
@@ -334,7 +334,7 @@ export class Auditoria implements OnInit {
 
       if (!query) return true;
 
-      const texto = `${registro.accion} ${registro.responsable} ${registro.modulo}`
+      const texto = `${registro.accion} ${registro.responsable} ${registro.modulo} ${registro.afectado ?? ''} ${registro.accionOriginal ?? ''}`
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');

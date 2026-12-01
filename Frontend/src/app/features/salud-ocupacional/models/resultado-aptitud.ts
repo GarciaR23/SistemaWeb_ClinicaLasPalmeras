@@ -14,6 +14,8 @@ export interface ApartadoResultado {
     name: string;
     url: string;
     sizeBytes?: number;
+    path?: string;
+    localFile?: File;
   };
   comentario: string;
   rrhhStatus?: 'Pendiente' | 'Aceptado' | 'Rechazado';

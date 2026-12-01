@@ -1,4 +1,6 @@
+import { VisorPdf } from '../../components/visor-pdf/visor-pdf';
 import { Component, inject, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
 
 import { Feedback } from '../../../../core/services/feedback';
@@ -17,12 +19,13 @@ import { ServicioSaludOcupacional } from '../../services/servicio-salud';
 @Component({
   selector: 'app-resultados-aptitud',
   standalone: true,
-  imports: [FormsModule, Icon, Modal, AvatarPostulante],
+  imports: [FormsModule, Icon, Modal, AvatarPostulante, VisorPdf],
   templateUrl: './resultados-aptitud.html',
   styleUrl: './resultados-aptitud.scss',
 })
 export class ResultadosAptitud implements OnInit {
   readonly servicio = inject(ServicioSaludOcupacional);
+  private readonly router = inject(Router);
   private readonly feedback = inject(Feedback);
 
   readonly conclusiones = CONCLUSIONES;
@@ -38,7 +41,25 @@ export class ResultadosAptitud implements OnInit {
   filtrosAbiertos = false;
   pagePendientes = 1;
   pageRegistrados = 1;
-  readonly pageSize = 5;
+  pageSize = 5;
+  vista: 'pendientes' | 'registrados' = 'pendientes';
+
+  get totalPendientes(): number {
+    return this.servicio.resultados().filter(f => f.conclusion === null).length;
+  }
+  get totalRegistrados(): number {
+    return this.servicio.resultados().filter(f => f.conclusion !== null).length;
+  }
+  get totalVista(): number {
+    return this.vista === 'pendientes' ? this.pendientesFiltradas.length : this.registradosFiltradas.length;
+  }
+  cambiarVista(vista: 'pendientes' | 'registrados'): void {
+    if (this.vista === vista) return;
+    this.vista = vista;
+    this.conclusionFiltro = 'todas';
+    this.resetPages();
+  }
+
 
   seleccion: FilaAptitud | null = null;
   detalle: FilaAptitud | null = null;
@@ -217,20 +238,42 @@ export class ResultadosAptitud implements OnInit {
     return conclusion === 'No apto' ? 'rojo' : 'celeste';
   }
 
-  verDetalle(fila: FilaAptitud): void {
-    this.detalle = fila;
-    this.detalleApartados = this.servicio.obtenerApartados(fila.applicationId);
+  detalleCargando = false;
+  detalleError = '';
+  repararInformes = false;
+  detalleGuardando = false;
+  async verDetalle(fila: FilaAptitud): Promise<void> {
+    this.detalle = fila; this.detalleApartados = []; this.detalleError = ''; this.repararInformes=false;
+    this.detalleCargando=true;
+    try {
+      const datos=await this.servicio.cargarApartados(fila.applicationId);
+      if(this.detalle===fila) this.detalleApartados=datos;
+    } catch(e) { if(this.detalle===fila) this.detalleError=this.mensaje(e,'No se pudo cargar el expediente.'); }
+    finally {if(this.detalle===fila) this.detalleCargando=false;}
   }
-
   cerrarDetalle(): void {
-    this.detalle = null;
-    this.detalleApartados = [];
+    if(this.detalleGuardando) return;
+    this.detalle=null; this.detalleApartados=[]; this.detalleError=''; this.repararInformes=false; this.detalleCargando=false;
+  }
+  get informesAlmacenados(): number { return this.detalleApartados.filter(a => !!a.archivo?.path).length; }
+  get faltanInformes(): boolean { return this.detalleApartados.length===4 && this.detalleApartados.some(a=>!a.archivo); }
+  async adjuntarHistorico(ap: ApartadoResultado, event: Event): Promise<void> {
+    const input=event.target as HTMLInputElement; const file=input.files?.[0]; input.value='';
+    if(!file || !this.repararInformes || this.detalleGuardando) return;
+    this.detalleGuardando=true; this.detalleError='';
+    try {await this.servicio.informes.validarPdf(file); ap.archivo={name:file.name,url:'',sizeBytes:file.size,localFile:file};}
+    catch(e){this.detalleError=this.mensaje(e,'PDF inválido.');} finally{this.detalleGuardando=false;}
+  }
+  async guardarHistorico(): Promise<void> {
+    if(!this.detalle || this.detalleGuardando || !this.repararInformes) return;
+    if(this.detalleApartados.some(a=>!a.archivo || !a.comentario.trim())) {this.detalleError='Completa los informes y comentarios faltantes.';return;}
+    this.detalleGuardando=true; this.detalleError='';
+    try {this.detalleApartados=await this.servicio.persistirApartados(this.detalle.applicationId,this.detalleApartados);this.repararInformes=false;this.feedback.show('success','Expediente guardado','La conclusión registrada no fue modificada.');}
+    catch(e){this.detalleError=this.mensaje(e,'No se pudieron guardar los informes.');}finally{this.detalleGuardando=false;}
   }
 
   abrir(fila: FilaAptitud): void {
-    this.seleccion = fila;
-    this.formError = '';
-    this.form = { conclusion: 'Apto', note: '' };
+    void this.router.navigate(['/salud-ocupacional/agenda'], {queryParams:{fecha:fila.fecha}});
   }
 
   cerrar(): void {

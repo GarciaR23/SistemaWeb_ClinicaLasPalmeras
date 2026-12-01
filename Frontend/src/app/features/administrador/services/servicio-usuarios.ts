@@ -1,3 +1,4 @@
+import { AdministracionRepository } from '../repositories/administracion.repository';
 import { inject, Injectable, signal } from '@angular/core';
 
 import { ApiClient } from '../../../core/services/cliente-api';
@@ -15,6 +16,21 @@ export class ServicioUsuarios {
   private readonly auth = inject(ServicioAutenticacion);
   private readonly store = inject(LocalStore);
 
+  private readonly repo=inject(AdministracionRepository);
+  async restablecer(id: number): Promise<ResultadoCreacion> {
+    const resultado = await this.repo.gestionarCuenta<ResultadoCreacion>({
+      accion: 'restablecer', id,
+    });
+    if (!resultado?.account || resultado.account.id !== id ||
+        typeof resultado.temporaryPassword !== 'string' ||
+        !resultado.temporaryPassword.trim()) {
+      throw new Error('El servidor no devolvió las nuevas credenciales completas. La contraseña podría haber cambiado. No repitas la operación hasta revisar el backend.');
+    }
+    this.usuarios.update(lista => lista.map(u => u.id === id
+      ? { ...u, requiereCambioContrasena: true } : u));
+    return resultado;
+  }
+  async editar(id:number,datos:NuevoUsuario):Promise<void>{await this.repo.gestionarCuenta({accion:'editar',id,name:datos.name,dni:datos.dni,phone:datos.phone,photoUrl:datos.photoUrl});await this.cargar();}
   readonly usuarios = signal<Account[]>([]);
 
   async cargar(): Promise<void> {
@@ -27,15 +43,15 @@ export class ServicioUsuarios {
 
   async crear(datos: NuevoUsuario): Promise<ResultadoCreacion> {
     if (!environment.demoMode) {
-      const account = await this.api.request<Account>(
+      const result = await this.api.request<ResultadoCreacion>(
         '/usuarios',
         'POST',
         datos,
       );
 
-      await this.cargar();
-
-      return { account };
+      try { await this.cargar(); }
+      catch { this.usuarios.update(lista => [result.account, ...lista.filter(u => u.id !== result.account.id)]); }
+      return result;
     }
 
     const resultado = this.auth.crearCuentaTrabajador(

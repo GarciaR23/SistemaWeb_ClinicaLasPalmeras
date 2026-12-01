@@ -844,3 +844,25 @@
     min-height: 170px;
   }
 }
+
+// Vistas de solicitudes: una tabla visible a la vez.
+:host { display: block; width: 100%; min-width: 0; }
+.vista-descripcion { color: var(--slate, #64748b); font-size: 13px; margin: 6px 0 0; }
+.vista-resumen { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.vista-opcion { display: flex; align-items: center; gap: 14px; text-align: left; color: inherit; cursor: pointer; padding: 18px; border: 1px solid #dce5ed; }
+.vista-opcion.activa { border-color: #3979ac; box-shadow: inset 0 0 0 1px #3979ac; }
+.vista-opcion small { display: block; font-size: 13px; color: var(--slate,#64748b); }
+.vista-opcion strong { display: block; font-size: 28px; line-height: 1.2; }
+.vista-icono { display:grid; place-items:center; width:44px; height:44px; flex:none; background:#eaf3fb; color:#15467e; border-radius:12px; }
+.vista-icono.gestion { background:#dff4ed; color:#267d76; }
+.solicitudes-stack { gap: 12px; }
+.vista-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+.vista-tabs { display:flex; flex-wrap:wrap; gap:6px; }
+.vista-tabs button { font:inherit; font-size:13px; font-weight:600; color:inherit; border:1px solid transparent; background:transparent; border-radius:8px; padding:10px 12px; cursor:pointer; }
+.vista-tabs button.activa { background:#eaf3fb; color:#15467e; border-color:#c6deef; }
+.vista-tabs span { margin-left:5px; font-size:11px; }
+.vista-tamano { display:flex; align-items:center; gap:8px; font-size:12px; }
+.vista-tamano select { font:inherit; color:inherit; background:transparent; border:1px solid #94a3b8; border-radius:6px; padding:6px; }
+.vista-opcion:focus-visible, .vista-tabs button:focus-visible { outline:2px solid #3979ac; outline-offset:3px; }
+:host-context(.theme-dark) .vista-tabs button.activa { background:#243e55; color:#bfdbfe; }
+@media(max-width:600px) { .vista-resumen { grid-template-columns:1fr; } }

@@ -1,0 +1,7 @@
+<main class="seguridad"><section class="panel"><p class="marca">CLÍNICA LAS PALMERAS · SEGURIDAD</p>
+@if (exito) { <h1>Contraseña actualizada</h1><p>Inicia sesión con tu nueva contraseña.</p><button (click)="salir()">Iniciar sesión</button> }
+@else if (!session.user()) { <h1>Sesión requerida</h1><button (click)="salir()">Iniciar sesión</button> }
+@else { <h1>{{session.user()?.requiereCambioContrasena ? 'Protege tu cuenta' : 'Cambiar contraseña'}}</h1><p>{{session.user()?.requiereCambioContrasena ? 'Debes establecer tu propia contraseña antes de continuar.' : 'Actualiza tus credenciales de acceso.'}}</p>
+<form (ngSubmit)="guardar()"><label>Contraseña actual o temporal<input name="actual" type="password" autocomplete="current-password" [(ngModel)]="actual" required></label><label>Nueva contraseña<input name="nueva" type="password" autocomplete="new-password" [(ngModel)]="nueva" required minlength="12" maxlength="72"></label><label>Confirmar nueva contraseña<input name="confirmar" type="password" autocomplete="new-password" [(ngModel)]="confirmar" required></label><small>Usa al menos 12 caracteres y evita claves comunes.</small>@if(error){<p class="error" role="alert">{{error}}</p>}<button type="submit" [disabled]="busy">{{busy?'Actualizando…':'Actualizar contraseña'}}</button></form>
+@if(!session.user()?.requiereCambioContrasena){<button class="secundario" [disabled]="busy" (click)="volver()">Volver</button>}<button class="secundario" [disabled]="busy" (click)="salir()">Cerrar sesión</button> }
+</section></main>

@@ -1,3 +1,4 @@
+import { AutenticacionRepository } from '../repositories/autenticacion.repository';
 import { inject, Injectable } from '@angular/core';
 
 import { Session } from '../../../core/services/sesion';
@@ -18,6 +19,7 @@ type CuentaLocal = Account & {
 })
 export class ServicioAutenticacion {
   private session = inject(Session);
+  private api = inject(AutenticacionRepository);
   private storage = inject(LocalStore);
 
   private readonly claveCuentas = 'cuentas-postulantes';
@@ -187,38 +189,13 @@ export class ServicioAutenticacion {
     ).join('');
   }
 
+  async cambiarContrasena(actual:string,nueva:string):Promise<void>{await this.api.cambiarContrasena(actual,nueva);this.session.logout();}
   async ingresar(
     email: string,
     password: string,
   ): Promise<string> {
-    const correo = email.trim().toLowerCase();
-
-    const account = this.obtenerCuentas().find(
-      (cuenta) =>
-        cuenta.email === correo &&
-        cuenta.password === password &&
-        cuenta.active,
-    );
-
-    if (!account) {
-      throw new Error('Correo o contraseña incorrectos.');
-    }
-
-    const profile = this.session.accounts().find(
-      (cuenta) => cuenta.email === account.email,
-    );
-
-    this.storage.write(this.claveAccesos, {
-      ...this.storage.read<Record<string, string>>(this.claveAccesos, {}),
-      [account.email]: new Date().toISOString(),
-    });
-
-    this.session.establish({
-      role: account.role,
-      email: account.email,
-      name: profile?.name || account.name,
-    });
-
+    const account = await this.api.ingresar(email,password);
+    this.session.establish(account);
     return this.session.home();
   }
 
@@ -227,67 +204,8 @@ export class ServicioAutenticacion {
     email: string,
     password: string,
   ): Promise<string> {
-    const nombre = name.trim();
-    const correo = email.trim().toLowerCase();
-
-    if (nombre.length < 3) {
-      throw new Error(
-        'El nombre debe tener al menos 3 caracteres.',
-      );
-    }
-
-    if (
-      !/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/.test(
-        nombre,
-      )
-    ) {
-      throw new Error(
-        'El nombre solo puede incluir letras, espacios, apóstrofos o guiones.',
-      );
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-      throw new Error('Ingresa un correo electrónico válido.');
-    }
-
-    if (/\s/.test(password)) {
-      throw new Error(
-        'La contraseña no puede contener espacios ni tabulaciones.',
-      );
-    }
-
-    if (password.length < 6) {
-      throw new Error(
-        'La contraseña debe tener al menos 6 caracteres.',
-      );
-    }
-
-    const cuentas = this.obtenerCuentas();
-
-    if (cuentas.some((cuenta) => cuenta.email === correo)) {
-      throw new Error('Este correo ya está registrado.');
-    }
-
-    const nuevaCuenta: CuentaLocal = {
-      id: nextId(cuentas),
-      name: nombre,
-      email: correo,
-      password,
-      role: 'applicant',
-      active: true,
-      lastAccess: '—',
-    };
-
-    const registradas = this.storage.read<CuentaLocal[]>(
-      this.claveCuentas,
-      [],
-    );
-
-    this.storage.write(this.claveCuentas, [
-      ...registradas,
-      nuevaCuenta,
-    ]);
-
-    return this.ingresar(correo, password);
+    const account = await this.api.registrar(name,email,password);
+    this.session.establish(account);
+    return this.session.home();
   }
 }

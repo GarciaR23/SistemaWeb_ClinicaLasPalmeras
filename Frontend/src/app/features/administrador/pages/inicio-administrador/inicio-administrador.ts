@@ -1,5 +1,6 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { EstadoSistema } from '../../components/estado-sistema/estado-sistema';
 
 import { Session } from '../../../../core/services/sesion';
 import { ROLE_LABELS, UserRole } from '../../../../core/services/modelos-sesion';
@@ -32,7 +33,7 @@ export interface AdminChartItem {
 @Component({
   selector: 'app-inicio-administrador',
   standalone: true,
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, EstadoSistema],
   templateUrl: './inicio-administrador.html',
   styleUrl: './inicio-administrador.scss',
 })

@@ -1,17 +1,48 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+# ==================================================
+# VARIABLES DE ENTORNO Y CREDENCIALES
+# ==================================================
 
-# Compiled output
-/dist
-/tmp
-/out-tsc
-/bazel-out
+.env
+.env.*
+!.env.example
 
-# Node
-/node_modules
-npm-debug.log
-yarn-error.log
+*.pem
+*.key
+*.p12
+*.pfx
 
-# IDEs and editors
+# Configuración generada de Supabase
+/src/environments/supabase.generated.ts
+
+# ==================================================
+# DEPENDENCIAS
+# ==================================================
+
+/node_modules/
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==================================================
+# COMPILACION
+# ==================================================
+
+/dist/
+/tmp/
+/out-tsc/
+/bazel-out/
+/.angular/
+/coverage/
+/typings/
+
+.sass-cache/
+
+# ==================================================
+# IDE Y EDITORES
+# ==================================================
+
 .idea/
 .project
 .classpath
@@ -26,18 +57,45 @@ yarn-error.log
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-.history/*
 
-# Miscellaneous
-/.angular/cache
-.sass-cache/
+.history/
+
+# ==================================================
+# ARCHIVOS TEMPORALES Y REGISTROS
+# ==================================================
+
+*.log
+*.tmp
+*.bak
+*.backup
+*.swp
+*.old
+
 /connect.lock
-/coverage
 /libpeerconnection.log
-testem.log
-/typings
+/testem.log
+
 __screenshots__/
 
-# System files
+# ==================================================
+# ARCHIVOS DEL SISTEMA OPERATIVO
+# ==================================================
+
 .DS_Store
 Thumbs.db
+Desktop.ini
+
+# ==================================================
+# DOCUMENTOS CLINICOS LOCALES
+# ==================================================
+
+/informes-medicos/
+/documentos-privados/
+
+# ==================================================
+# ARCHIVOS COMPRIMIDOS Y PARCHES LOCALES
+# ==================================================
+
+*.zip
+*.rar
+*.7z

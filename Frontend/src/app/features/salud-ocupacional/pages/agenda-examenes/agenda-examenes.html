@@ -3,6 +3,7 @@
     <div>
       <span class="eyebrow">Programación por sede</span>
       <h1>Agenda de exámenes</h1>
+      <p class="agenda-descripcion">Consulta las citas por fecha y gestiona la atención médica.</p>
     </div>
   </header>
 
@@ -40,6 +41,18 @@
     }
   </section>
 
+      <div class="barra-busqueda agenda-toolbar" role="search" aria-label="Buscar citas">
+        <label class="buscador" for="buscar-agenda">
+          <app-icon name="search" [size]="18" />
+          <input id="buscar-agenda" type="search" [(ngModel)]="busqueda" placeholder="Buscar por nombre o puesto…" />
+        </label>
+        <button type="button" class="btn-filtros" [attr.aria-expanded]="filtrosAbiertos" (click)="filtrosAbiertos = true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+          Filtros @if (filtrosActivosCount) { <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span> }
+        </button>
+        @if (filtrosActivosCount || busqueda.trim()) { <button type="button" class="btn btn-limpiar" (click)="limpiarFiltros()">Limpiar</button> }
+      </div>
+
   <div class="agenda-split">
     <aside class="tarjeta calendar-card" aria-label="Calendario de exámenes">
       <div class="calendar-heading">
@@ -71,6 +84,7 @@
         }
       </div>
 
+      <button type="button" class="btn btn-sm" (click)="irHoy()">Ir a hoy</button>
       <div class="calendar-legend">
         <span class="legend-dot" aria-hidden="true"></span>
         <span>Día con evaluaciones programadas</span>
@@ -88,10 +102,10 @@
             <p class="dia__subtitulo">Citas programadas para el día seleccionado</p>
           </div>
         </div>
-        <span class="dia__contador">{{ citas.length }} {{ citas.length === 1 ? 'cita' : 'citas' }}</span>
+        <span class="dia__contador">{{ citasVisibles.length }} / {{ citas.length }} {{ citas.length === 1 ? 'cita' : 'citas' }}</span>
       </header>
 
-      @if (citas.length) {
+      @if (citasVisibles.length) {
       <div class="table-scroll" tabindex="0" role="region" aria-label="Citas programadas">
         <table class="citas-tabla">
           <thead>
@@ -104,7 +118,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (cita of citas; track cita.id) {
+            @for (cita of citasVisibles; track cita.id) {
             <tr class="cita-fila" tabindex="0" role="button" [attr.aria-label]="'Ver detalle de cita de ' + cita.nombre"
               (click)="verDetalleCita(cita)" (keydown.enter)="verDetalleCita(cita)"
               (keydown.space)="$event.preventDefault(); verDetalleCita(cita)">
@@ -146,6 +160,8 @@
           </tbody>
         </table>
       </div>
+      } @else if (citas.length) {
+      <div class="vacio-dia"><p>No hay citas que coincidan con los filtros.</p><button type="button" class="btn btn-sm" (click)="limpiarFiltros()">Limpiar filtros</button></div>
       } @else {
       <div class="vacio-dia">
         <img src="images/salud-ocupacional/agenda-vacia.svg" alt="" width="150" height="106" />
@@ -278,7 +294,7 @@
     <div class="modal-actions">
       <button type="button" class="btn" (click)="cerrarDetalleCita()">Cerrar</button>
 
-      @if (cita.estadoAtencion === 'Pendiente') {
+      @if (cita.estadoAtencion === 'Pendiente' && citaVencida(cita)) {
       <button type="button" class="btn btn-primary" (click)="empezarAtencionDesdeDetalle(cita)">
         Empezar atención
       </button>
@@ -391,15 +407,27 @@
             <strong [title]="arch.name">{{ arch.name }}</strong>
             <small>Documento adjuntado</small>
           </div>
+          <button type="button" class="archivo-completado__preview"
+            [disabled]="visor.cargando" [attr.aria-expanded]="!!visor.vista"
+            [attr.aria-label]="visor.vista ? 'Ocultar PDF' : 'Previsualizar PDF'"
+            [title]="visor.cargando ? 'Abriendo…' : visor.vista ? 'Ocultar PDF' : 'Ver PDF'"
+            (click)="visor.abrir()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+              @if (visor.vista) { <path d="M3 3l18 18" /> }
+            </svg>
+          </button>
           <button type="button" class="archivo-completado__remove" [disabled]="busy" aria-label="Eliminar PDF adjunto"
             title="Eliminar PDF" (click)="eliminarArchivoApartado(idx)">
             <app-icon name="close" [size]="14" />
           </button>
         </div>
+        <app-visor-pdf #visor class="visor-integrado" [archivo]="arch" />
         } @else {
         <label class="archivo-dropzone">
           <app-icon name="file" [size]="18" />
-          <span>Adjuntar informe en PDF</span>
+          <span>Adjuntar informe en PDF (máx. 10 MB)</span>
           <input type="file" accept=".pdf,application/pdf" hidden [disabled]="busy"
             (change)="adjuntarArchivoApartado(idx, $event)" />
         </label>
@@ -428,23 +456,59 @@
     </article>
     }
 
-    <div class="conclusion-box">
-      <label class="field">
-        Conclusión para RR. HH. *
-        <select [(ngModel)]="conclusion" name="conclusion" [disabled]="busy">
+    <section class="conclusion-ocupacional" aria-labelledby="titulo-conclusion">
+      <header class="conclusion-cabecera">
+        <span class="conclusion-icono" aria-hidden="true">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m9 13 2 2 4-4"/>
+          </svg>
+        </span>
+        <div><h3 id="titulo-conclusion">Conclusión ocupacional</h3><p>Resultado autorizado para Recursos Humanos</p></div>
+      </header>
+      <fieldset class="aptitud-fieldset" [disabled]="busy">
+        <legend>Determinar aptitud laboral *</legend>
+        <div class="aptitud-opciones">
           @for (c of conclusiones; track c) {
-          <option [value]="c">{{ c }}</option>
+          <label class="aptitud-opcion" [class.is-selected]="conclusion === c" [attr.data-aptitud]="c">
+            <input type="radio" name="conclusion" [value]="c" [(ngModel)]="conclusion" [disabled]="busy" />
+            <span class="aptitud-opcion__head">
+              <span class="aptitud-opcion__icon" aria-hidden="true">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  @switch (c) {
+                    @case ('Apto') { <circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/> }
+                    @case ('Apto con restricciones') { <path d="M12 3 2 21h20Z M12 9v5"/><circle cx="12" cy="17" r=".6"/> }
+                    @default { <circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/> }
+                  }
+                </svg>
+              </span>
+              <span class="aptitud-radio" aria-hidden="true"></span>
+            </span>
+            <strong>{{ c }}</strong>
+            <small>@switch (c) {
+              @case ('Apto') { Sin restricciones }
+              @case ('Apto con restricciones') { Condiciones laborales }
+              @default { No reúne condiciones }
+            }</small>
+          </label>
           }
-        </select>
-      </label>
-
-      <label class="field">
-        {{ conclusion === 'No apto' ? 'Motivo autorizado para comunicar al postulante' : 'Observación administrativa
-        (opcional)' }}
-        <textarea rows="2" [(ngModel)]="observacion" name="observacion" [disabled]="busy"
-          placeholder="No ingreses diagnósticos ni resultados clínicos detallados"></textarea>
-      </label>
-    </div>
+        </div>
+      </fieldset>
+      <div class="conclusion-observacion">
+        <label for="observacion-ocupacional">
+          @switch (conclusion) {
+            @case ('No apto') { Motivo autorizado para comunicar al postulante }
+            @case ('Apto con restricciones') { Observación y restricciones laborales }
+            @default { Observación administrativa <span class="observacion-opcional">Opcional</span> }
+          }
+        </label>
+        <textarea id="observacion-ocupacional" rows="3" name="observacion" [(ngModel)]="observacion" [disabled]="busy"
+          [placeholder]="conclusion === 'Apto con restricciones' ? 'Describe las restricciones laborales autorizadas…' : conclusion === 'No apto' ? 'Indica el motivo autorizado, sin revelar diagnósticos…' : 'Registra las observaciones administrativas autorizadas…'"></textarea>
+      </div>
+      <div class="conclusion-privacidad">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div><strong>Confidencialidad de la información</strong><p>Comparte con RR. HH. únicamente la conclusión autorizada y las observaciones administrativas. No incluyas diagnósticos clínicos.</p></div>
+      </div>
+    </section>
 
     <div class="modal-actions">
       <button type="button" class="btn" [disabled]="busy" (click)="guardarProgresoApartados()">
@@ -487,6 +551,7 @@
             <div class="confirm-send-item__text">
               <strong>{{ ap.titulo }}</strong>
               <small>{{ ap.archivo?.name }}</small>
+              <app-visor-pdf [archivo]="ap.archivo" />
             </div>
           </li>
           }
@@ -555,4 +620,16 @@
     </div>
   </div>
 </app-modal>
+}
+@if (filtrosAbiertos) {
+  <div class="offcanvas-backdrop" (click)="cerrarFiltros()">
+    <aside class="offcanvas-panel" role="dialog" aria-modal="true" aria-label="Filtros de agenda" (click)="$event.stopPropagation()" (keydown.escape)="cerrarFiltros()">
+      <header class="offcanvas-header"><div><span class="offcanvas-eyebrow">Refinar búsqueda</span><h2>Filtros de agenda</h2></div><button type="button" class="offcanvas-close" aria-label="Cerrar filtros" (click)="cerrarFiltros()"><app-icon name="close" [size]="18" /></button></header>
+      <div class="offcanvas-body">
+        <div class="offcanvas-group"><label class="offcanvas-label" for="agenda-sede">Sede</label><select id="agenda-sede" class="offcanvas-select" [(ngModel)]="sedeFiltro"><option value="todas">Todas las sedes</option>@for (sede of servicio.sedes; track sede.name) { <option [value]="sede.name">{{ sede.name }}</option> }</select></div>
+        <div class="offcanvas-group"><label class="offcanvas-label" for="agenda-estado">Estado</label><select id="agenda-estado" class="offcanvas-select" [(ngModel)]="estadoFiltro"><option value="todos">Todos los estados</option><option value="Pendiente">Pendiente</option><option value="Atendida">Atendida</option><option value="Inasistencia">Inasistencia</option></select></div>
+      </div>
+      <footer class="offcanvas-footer"><button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button><button type="button" class="btn btn-primary" (click)="cerrarFiltros()">Ver {{ citasVisibles.length }} citas</button></footer>
+    </aside>
+  </div>
 }

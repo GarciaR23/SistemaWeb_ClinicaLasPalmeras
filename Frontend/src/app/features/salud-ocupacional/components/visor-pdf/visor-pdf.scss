@@ -1,0 +1,7 @@
+:host {display:block;min-width:0;} .visor-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;background:#f8fafc;color:#15467e;font:inherit;font-size:12px;font-weight:600;cursor:pointer;} .visor-btn:disabled{opacity:.6;cursor:wait;} .visor-contenido{margin-top:10px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;} iframe{display:block;width:100%;height:360px;border:0;} .visor-error{font-size:12px;color:#b91c1c;}
+
+:host(.visor-integrado) {
+  .visor-btn { display: none; }
+  .visor-contenido { margin-top: 0; }
+}
+:host(.visor-integrado):not(:has(.visor-contenido)):not(:has(.visor-error)) { display: none; }

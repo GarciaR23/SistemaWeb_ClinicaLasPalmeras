@@ -13,6 +13,10 @@
   @if (loading) {
     <p class="tarjeta empty" role="status">Cargando resultados…</p>
   } @else {
+    <div class="vista-resumen" role="group" aria-label="Vista de resultados">
+      <button type="button" class="tarjeta vista-opcion" [class.activa]="vista === 'pendientes'" [attr.aria-pressed]="vista === 'pendientes'" (click)="cambiarVista('pendientes')"><span class="vista-icono"><app-icon name="clock" [size]="22" /></span><span><small>Pendientes por registrar</small><strong>{{ totalPendientes }}</strong></span></button>
+      <button type="button" class="tarjeta vista-opcion" [class.activa]="vista === 'registrados'" [attr.aria-pressed]="vista === 'registrados'" (click)="cambiarVista('registrados')"><span class="vista-icono gestion"><app-icon name="medical" [size]="22" /></span><span><small>Resultados registrados</small><strong>{{ totalRegistrados }}</strong></span></button>
+    </div>
     <div class="barra-busqueda" role="search" aria-label="Buscar resultados">
       <label class="buscador" for="buscar-aptitud">
         <app-icon name="search" [size]="18" />
@@ -52,6 +56,14 @@
     </div>
 
     <div class="resultados-stack">
+      <div class="vista-toolbar">
+        <div class="vista-tabs" role="group" aria-label="Cambiar listado">
+          <button type="button" [class.activa]="vista === 'pendientes'" [attr.aria-pressed]="vista === 'pendientes'" (click)="cambiarVista('pendientes')">Pendientes <span>{{ totalPendientes }}</span></button>
+          <button type="button" [class.activa]="vista === 'registrados'" [attr.aria-pressed]="vista === 'registrados'" (click)="cambiarVista('registrados')">Registrados <span>{{ totalRegistrados }}</span></button>
+        </div>
+        <label class="vista-tamano">Filas <select [(ngModel)]="pageSize" (ngModelChange)="resetPages()"><option [ngValue]="5">5</option><option [ngValue]="10">10</option><option [ngValue]="20">20</option></select></label>
+      </div>
+      @if (vista === 'pendientes') {
       <section class="tarjeta tabla-card tabla-card--pendientes" aria-labelledby="titulo-pendientes">
         <header class="tabla-card__header">
           <div class="tabla-card__title-group">
@@ -165,6 +177,7 @@
         }
       </section>
 
+      } @else {
       <section class="tarjeta tabla-card" aria-labelledby="titulo-registrados">
         <header class="tabla-card__header">
           <div class="tabla-card__title-group">
@@ -275,6 +288,7 @@
           </nav>
         }
       </section>
+      }
     </div>
   }
 </div>
@@ -287,6 +301,7 @@
       aria-modal="true"
       aria-label="Filtros de resultados de aptitud"
       (click)="$event.stopPropagation()"
+      (keydown.escape)="filtrosAbiertos = false"
     >
       <header class="offcanvas-header">
         <div>
@@ -305,6 +320,7 @@
       </header>
 
       <div class="offcanvas-body">
+        @if (vista === 'registrados') {
         <div class="offcanvas-group">
           <label class="offcanvas-label" for="offcanvas-apt-conclusion">Conclusión</label>
           <div class="select-wrap">
@@ -318,7 +334,7 @@
               @for (c of conclusiones; track c) {
                 <option [value]="c">{{ c }}</option>
               }
-              <option value="Pendiente">Pendiente</option>
+
             </select>
             <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
@@ -326,6 +342,7 @@
           </div>
         </div>
 
+        }
         <div class="offcanvas-group">
           <label class="offcanvas-label" for="offcanvas-apt-sede">Sede</label>
           <div class="select-wrap">
@@ -370,7 +387,7 @@
       <footer class="offcanvas-footer">
         <button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button>
         <button type="button" class="btn btn-primary" (click)="filtrosAbiertos = false">
-          Ver {{ filtradas.length }} {{ filtradas.length === 1 ? 'resultado' : 'resultados' }}
+          Ver {{ totalVista }} {{ totalVista === 1 ? 'resultado' : 'resultados' }}
         </button>
       </footer>
     </aside>
@@ -397,34 +414,48 @@
         </span>
       </div>
 
-      @if (item.observacion) {
-        <div class="resumen-modal__nota">
-          <span>Observación administrativa</span>
-          <p>{{ item.observacion }}</p>
-        </div>
+      <div class="expediente-metricas">
+        <div><span>Fecha de evaluación</span><strong>{{ fecha(item) }}</strong></div>
+        <div><span>Informes almacenados</span><strong>{{ detalleCargando || detalleError ? '—' : informesAlmacenados + ' / 4' }}</strong></div>
+      </div>
+      <div class="expediente-titulo"><div><h3>Informes médicos</h3><p>Documentación clínica de acceso restringido</p></div><span class="expediente-privado">Privado</span></div>
+      @if (detalleCargando) { <p class="expediente-estado" role="status">Cargando informes médicos…</p> }
+      @if (detalleError) { <p class="feedback error" role="alert">{{ detalleError }}</p> }
+      @if (!detalleCargando && faltanInformes && !repararInformes) {
+        <div class="expediente-aviso"><app-icon name="file" [size]="22" /><div><strong>Expediente incompleto</strong><p>Adjunta los informes originales faltantes sin modificar la conclusión registrada.</p></div><button type="button" class="btn btn-sm" (click)="repararInformes=true">Completar expediente</button></div>
       }
-
-      <div class="resumen-apartados">
+      @if (repararInformes) { <p class="expediente-estado">Modo de edición: adjunta los PDF originales y sus comentarios. Guarda para conservar los cambios.</p> }
+      <div class="resumen-apartados expediente-lista">
         @for (ap of detalleApartados; track ap.id) {
-          <article class="resumen-apartado">
-            <div class="resumen-apartado__head">
-              <strong>{{ ap.titulo }}</strong>
-              <span class="apartado-chip" [class.apartado-chip--ok]="!!ap.archivo">
-                {{ ap.archivo ? 'PDF adjunto' : 'Sin archivo' }}
-              </span>
+          <article class="resumen-apartado expediente-informe" [attr.data-apartado]="ap.id">
+            <div class="expediente-fila">
+              <span class="expediente-icono" aria-hidden="true"><app-icon name="file" [size]="21" /></span>
+              <div class="expediente-identidad"><strong>{{ ap.titulo }}</strong>
+                @if (ap.archivo) { <small [title]="ap.archivo.name">{{ ap.archivo.name }}</small> }
+                <span class="apartado-chip" [class.apartado-chip--ok]="!!ap.archivo?.path">{{ ap.archivo?.localFile ? 'Pendiente de guardar' : ap.archivo?.path ? 'PDF almacenado' : ap.archivo ? 'Archivo sin referencia' : 'Sin archivo' }}</span>
+              </div>
+              @if (ap.archivo) {
+                <button type="button" class="expediente-ojo" [disabled]="visor.cargando" [attr.aria-expanded]="!!visor.vista" [attr.aria-label]="visor.vista ? 'Ocultar PDF' : 'Ver PDF'" [title]="visor.vista ? 'Ocultar PDF' : 'Ver PDF'" (click)="visor.abrir()">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>@if (visor.vista) { <path d="M3 3l18 18"/> }</svg>
+                </button>
+                <app-visor-pdf #visor class="visor-integrado expediente-visor" [archivo]="ap.archivo" />
+              }
             </div>
-            @if (ap.archivo) {
-              <small class="resumen-apartado__file">{{ ap.archivo.name }}</small>
+            @if (repararInformes && (!ap.archivo || ap.archivo.localFile)) {
+              <label class="field expediente-adjuntar">PDF original (máx. 10 MB)<input type="file" accept="application/pdf,.pdf" [disabled]="detalleGuardando" (change)="adjuntarHistorico(ap,$event)" /></label>
             }
-            @if (ap.comentario) {
-              <p class="resumen-apartado__comment">{{ ap.comentario }}</p>
+            @if (repararInformes) {
+              <label class="field">Comentario médico<textarea rows="2" [(ngModel)]="ap.comentario" [disabled]="detalleGuardando"></textarea></label>
+            } @else if (ap.comentario) {
+              <p class="resumen-apartado__comment"><strong>Comentario médico:</strong> {{ ap.comentario }}</p>
             }
           </article>
         }
       </div>
-
+      <div class="resumen-modal__nota expediente-conclusion"><span>Conclusión autorizada para RR. HH.</span><strong>{{ item.conclusion }}</strong><p>{{ item.observacion || 'Sin observación administrativa registrada.' }}</p></div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-primary" (click)="cerrarDetalle()">Cerrar</button>
+        @if (repararInformes) { <button type="button" class="btn btn-primary" [disabled]="detalleGuardando" (click)="guardarHistorico()">Guardar expediente</button> }
+        <button type="button" class="btn" [disabled]="detalleGuardando" (click)="cerrarDetalle()">Cerrar</button>
       </div>
     </div>
   </app-modal>

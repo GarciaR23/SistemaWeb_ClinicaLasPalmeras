@@ -1,3 +1,4 @@
+import { InformesMedicosRepository } from '../repositories/informes-medicos.repository';
 import { computed, inject, Injectable } from '@angular/core';
 
 import { ApiClient } from '../../../core/services/cliente-api';
@@ -36,6 +37,7 @@ import { solicitudesDemostracion } from '../models/solicitudes-demostracion';
   providedIn: 'root',
 })
 export class ServicioSaludOcupacional {
+  readonly informes = inject(InformesMedicosRepository);
   private readonly api = inject(ApiClient);
   private readonly health = inject(HealthService);
   private readonly applicants = inject(ApplicantsService);
@@ -275,6 +277,7 @@ export class ServicioSaludOcupacional {
     const nota = datos.note?.trim();
 
     if (!environment.demoMode) {
+      if (datos.apartados?.length) await this.persistirApartados(datos.applicationId, datos.apartados);
       await this.api.request('/salud/aptitud', 'POST', {
         applicationId: datos.applicationId,
         conclusion: datos.conclusion,
@@ -355,6 +358,20 @@ export class ServicioSaludOcupacional {
     }
   }
 
+  async cargarApartados(applicationId: number): Promise<ApartadoResultado[]> {
+    if (environment.demoMode) return this.obtenerApartados(applicationId);
+    const cita = this.ultimaCita(applicationId);
+    if (!cita) throw Error('No se encontró el examen asociado.');
+    return (await this.informes.leer(cita.id)) ?? this.obtenerApartados(applicationId);
+  }
+
+  async persistirApartados(applicationId: number, apartados: ApartadoResultado[]): Promise<ApartadoResultado[]> {
+    if (environment.demoMode) { this.guardarApartados(applicationId, apartados); return apartados; }
+    const cita = this.ultimaCita(applicationId);
+    if (!cita) throw Error('No se encontró el examen asociado.');
+    return this.informes.guardar(cita.id, apartados);
+  }
+
   obtenerApartados(applicationId: number): ApartadoResultado[] {
     const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
       'medical-clinical-sections',
@@ -373,7 +390,7 @@ export class ServicioSaludOcupacional {
       'Apartado 4',
     ]);
 
-    const guardados = mapa[String(applicationId)];
+    const guardados = environment.demoMode ? mapa[String(applicationId)] : undefined;
     if (guardados?.length) {
       return guardados.map((item) => ({
         ...item,
@@ -393,6 +410,7 @@ export class ServicioSaludOcupacional {
   }
 
   guardarApartados(applicationId: number, apartados: ApartadoResultado[]): void {
+    if (!environment.demoMode) return; // No persistir información clínica en el navegador.
     const mapa = this.store.read<Record<string, ApartadoResultado[]>>(
       'medical-clinical-sections',
       {},
@@ -406,6 +424,7 @@ export class ServicioSaludOcupacional {
     appointmentId: number,
     motivo: string,
   ): Promise<void> {
+    if (!environment.demoMode) throw Error("Registro de inasistencia pendiente de integración en Supabase.");
     const reason = motivo.trim();
     if (!reason) {
       throw new Error('Ingresa el motivo de la inasistencia.');

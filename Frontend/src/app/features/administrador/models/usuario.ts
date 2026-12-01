@@ -13,7 +13,8 @@ export interface NuevoUsuario {
 }
 
 export interface ResultadoCreacion {
+  auditWarning?: string;
   account: Account;
-  /** Solo disponible en la demostración; el backend enviará la invitación por correo. */
+  /** Contraseña inicial devuelta una sola vez por la Edge Function; no persistir en el cliente. */
   temporaryPassword?: string;
 }

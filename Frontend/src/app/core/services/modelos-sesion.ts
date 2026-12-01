@@ -5,6 +5,7 @@ export interface Account {
   name: string;
   email: string;
   active: boolean;
+  requiereCambioContrasena?: boolean;
   lastAccess: string;
   phone?: string;
   location?: string;
@@ -13,6 +14,7 @@ export interface Account {
   photoUrl?: string;
 }
 export interface SessionUser {
+    requiereCambioContrasena?: boolean;
     role: UserRole;
     name: string;
     email: string;

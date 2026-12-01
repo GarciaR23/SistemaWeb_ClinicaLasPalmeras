@@ -10,7 +10,6 @@ import { AvatarPostulante } from '../../../../shared/components/avatar-postulant
 import { Icon } from '../../../../shared/components/icono/icono';
 import { Modal } from '../../../../shared/components/modal/modal';
 import {
-  ESTADOS_SOLICITUD,
   EstadoSolicitud,
   SolicitudVista,
   TIPOS_EXAMEN,
@@ -62,7 +61,28 @@ export class SolicitudesRecibidas implements OnInit {
   filtrosAbiertos = false;
   pagePendientes = 1;
   pageProgramadas = 1;
-  readonly pageSize = 5;
+  pageSize = 5;
+  vista: 'nuevas' | 'gestionadas' = 'nuevas';
+
+  get totalNuevas(): number {
+    return this.servicio.solicitudesVista().filter(s => s.estado === 'Pendiente').length;
+  }
+
+  get totalGestionadas(): number {
+    return this.servicio.solicitudesVista().filter(s => s.estado !== 'Pendiente').length;
+  }
+
+  get totalVista(): number {
+    return this.vista === 'nuevas' ? this.pendientesFiltradas.length : this.programadasFiltradas.length;
+  }
+
+  cambiarVista(vista: 'nuevas' | 'gestionadas'): void {
+    if (this.vista === vista) return;
+    this.vista = vista;
+    this.estadoFiltro = 'todas';
+    this.sedeFiltro = 'todas';
+    this.resetPages();
+  }
 
   /** Solicitud que se está programando. */
   seleccion: SolicitudVista | null = null;
@@ -304,7 +324,7 @@ export class SolicitudesRecibidas implements OnInit {
   }
 
   abrir(solicitud: SolicitudVista): void {
-    if (solicitud.demostracion) return;
+    if (solicitud.demostracion || solicitud.estado !== 'Pendiente' || this.saving) return;
 
     const sede = this.servicio.sedes[0]?.name ?? '';
 
@@ -346,6 +366,14 @@ export class SolicitudesRecibidas implements OnInit {
       return;
     }
 
+    if (this.form.fecha < claveFecha(new Date()) || !this.horarios.includes(this.form.hora)) {
+      this.formError = 'Selecciona una fecha y horario disponibles.';
+      return;
+    }
+    if (new Date(`${this.form.fecha}T${this.form.hora}:00`).getTime() <= Date.now()) {
+      this.formError = 'El examen debe programarse en un horario futuro.';
+      return;
+    }
     this.saving = true;
 
     try {

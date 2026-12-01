@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 
 import { Session } from '../../../../core/services/sesion';
@@ -17,24 +17,6 @@ import { Modal } from '../../../../shared/components/modal/modal';
 import { NuevoUsuario, ROLES_PRIVILEGIADOS } from '../../models/usuario';
 import { ServicioUsuarios } from '../../services/servicio-usuarios';
 
-const FOTOS_BASE: Record<UserRole, string> = {
-  admin:
-    'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=240&q=80',
-  rrhh:
-    'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=240&q=80',
-  health:
-    'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=240&q=80',
-  applicant:
-    'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=240&q=80',
-};
-
-const FOTOS_GALERIA = [
-  'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=240&q=80',
-  'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=240&q=80',
-  'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=240&q=80',
-  'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=240&q=80',
-];
-
 @Component({
   selector: 'app-gestion-usuarios',
   standalone: true,
@@ -42,12 +24,13 @@ const FOTOS_GALERIA = [
   templateUrl: './gestion-usuarios.html',
   styleUrl: './gestion-usuarios.scss',
 })
-export class GestionUsuarios implements OnInit {
+export class GestionUsuarios implements OnInit, OnDestroy {
   private readonly servicio = inject(ServicioUsuarios);
   private readonly session = inject(Session);
   private readonly feedback = inject(Feedback);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private destruido = false;
 
-  readonly photoPresets = FOTOS_GALERIA;
   readonly roles = Object.entries(ROLE_LABELS) as [UserRole, string][];
   readonly rolesPrivilegiados = ROLES_PRIVILEGIADOS.map((valor) => ({
     valor,
@@ -70,6 +53,63 @@ export class GestionUsuarios implements OnInit {
   saving = false;
   error = '';
   notice = '';
+  editando: Account | null = null;
+  resetUsuario: Account | null = null;
+  credencialRestablecida = false;
+  abrirEdicion(usuario:Account){this.openCreate();this.editando=usuario;this.draft={name:usuario.name,role:usuario.role,email:usuario.email,dni:usuario.dni,phone:usuario.phone};}
+  cerrarReset(){if(this.busyId===null)this.resetUsuario=null;}
+  errorReset = '';
+  abrirReset(usuario: Account): void {
+    if (this.busyId !== null || !usuario.active || this.esCuentaPropia(usuario)) return;
+    this.cerrarCredenciales();
+    this.errorReset = '';
+    this.resetUsuario = usuario;
+  }
+  async confirmarReset(): Promise<void> {
+    const usuario = this.resetUsuario;
+    if (!usuario || this.busyId !== null || this.errorReset) return;
+    this.busyId = usuario.id;
+    this.error = '';
+    this.notice = '';
+    this.cerrarCredenciales();
+    try {
+      const resultado = await this.servicio.restablecer(usuario.id);
+      if (this.destruido) return;
+      this.credencialRestablecida = true;
+      this.resetUsuario = null;
+      this.cuentaCreada = resultado;
+      this.mostrarClave = false;
+      this.avisoCopia = '';
+      // El servicio ya actualiza la cuenta en memoria. Evitar recarga concurrente.
+      this.notice = resultado.auditWarning ?? '';
+    } catch (e) {
+      if (this.destruido) return;
+      this.errorReset = this.mensaje(e, 'No se pudo confirmar el restablecimiento. Revisa el backend antes de repetirlo.');
+    } finally {
+      this.busyId = null;
+      if (!this.destruido) this.cdr.markForCheck();
+    }
+  }
+  cuentaCreada: { account: Account; temporaryPassword?: string } | null = null;
+  mostrarClave = false;
+  avisoCopia = '';
+  fotoCargando = false;
+  private seleccionFoto = 0;
+
+  cerrarCredenciales(): void {
+    this.cuentaCreada = null;
+    this.mostrarClave = false;
+    this.avisoCopia = '';
+  }
+
+  async copiarCredencial(valor: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(valor);
+      this.avisoCopia = 'Copiado al portapapeles.';
+    } catch {
+      this.avisoCopia = 'No se pudo copiar. Selecciona el texto manualmente.';
+    }
+  }
   fotosFallidas = new Set<number>();
 
   modalOpen = false;
@@ -173,7 +213,7 @@ export class GestionUsuarios implements OnInit {
   }
 
   ultimoAcceso(usuario: Account): string {
-    return formatearFechaHora(usuario.lastAccess) ?? '—';
+    return formatearFechaHora(usuario.lastAccess) ?? 'Sin acceso registrado';
   }
 
   esCuentaPropia(usuario: Account): boolean {
@@ -181,9 +221,7 @@ export class GestionUsuarios implements OnInit {
   }
 
   fotoUsuario(usuario: Account): string {
-    if (usuario.photoUrl) return usuario.photoUrl;
-    if (usuario.id <= 4) return FOTOS_BASE[usuario.role] ?? FOTOS_GALERIA[0];
-    return FOTOS_GALERIA[Math.abs(usuario.id) % FOTOS_GALERIA.length];
+    return usuario.photoUrl ?? '';
   }
 
   alFallarFoto(id: number): void {
@@ -195,16 +233,33 @@ export class GestionUsuarios implements OnInit {
     const file = input.files?.[0];
     if (!file) return;
 
+    const seleccion = ++this.seleccionFoto;
+    this.fotoCargando = false;
+    this.formError = '';
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024 || !file.size) {
+      this.formError = 'Selecciona una imagen JPG, PNG o WebP de hasta 2 MB.';
+      input.value = '';
+      return;
+    }
+    this.fotoCargando = true;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        this.draft.photoUrl = reader.result;
-      }
+      if (seleccion !== this.seleccionFoto) return;
+      if (typeof reader.result === 'string') this.draft.photoUrl = reader.result;
+      this.fotoCargando = false;
+    };
+    reader.onerror = () => {
+      if (seleccion !== this.seleccionFoto) return;
+      this.fotoCargando = false;
+      this.formError = 'No se pudo leer la imagen.';
     };
     reader.readAsDataURL(file);
   }
 
   openCreate(): void {
+    this.editando=null;
+    ++this.seleccionFoto;
+    this.fotoCargando = false;
     this.draft = this.emptyDraft();
     this.formError = '';
     this.modalOpen = true;
@@ -259,7 +314,7 @@ export class GestionUsuarios implements OnInit {
   }
 
   async create(form: NgForm): Promise<void> {
-    if (this.saving) return;
+    if (this.saving || this.fotoCargando) return;
 
     form.control.markAllAsTouched();
     this.formError = '';
@@ -292,6 +347,8 @@ export class GestionUsuarios implements OnInit {
     this.saving = true;
 
     try {
+      if(this.editando){await this.servicio.editar(this.editando.id,{...this.draft,name,dni,phone});this.modalOpen=false;this.editando=null;this.fotosFallidas.clear();this.notice='Información actualizada correctamente.';return;}
+      this.credencialRestablecida=false;
       const { account, temporaryPassword } = await this.servicio.crear({
         name,
         role: this.draft.role,
@@ -303,17 +360,14 @@ export class GestionUsuarios implements OnInit {
 
       this.modalOpen = false;
       this.error = '';
-      this.notice = temporaryPassword
-        ? `Cuenta creada para ${account.name}. Correo: ${account.email} · Contraseña temporal: ${temporaryPassword}`
-        : `Cuenta creada para ${account.name}. Recibirá las indicaciones de acceso.`;
-
-      this.feedback.show(
-        'success',
-        'Usuario creado',
-        temporaryPassword
-          ? `${account.name} (${account.email}) · Clave temporal: ${temporaryPassword}`
-          : `Se registró la cuenta de ${account.name} correctamente.`,
-      );
+      this.notice = `Cuenta creada correctamente para ${account.name}.`;
+      this.cuentaCreada = { account, temporaryPassword };
+      this.mostrarClave = false;
+      this.avisoCopia = '';
+      this.draft = this.emptyDraft();
+      this.fotosFallidas.clear();
+      this.limpiarFiltros();
+      this.feedback.show('success', 'Usuario creado', `Se registró la cuenta de ${account.name}.`);
     } catch (error) {
       const msg = this.mensaje(error, 'No se pudo crear la cuenta.');
       this.formError = msg;
@@ -355,7 +409,7 @@ export class GestionUsuarios implements OnInit {
       email: '',
       phone: '',
       dni: '',
-      photoUrl: FOTOS_GALERIA[0],
+      photoUrl: undefined,
     };
   }
 
@@ -378,6 +432,14 @@ export class GestionUsuarios implements OnInit {
     this.temporizadorCambio = setTimeout(() => {
       this.cambioId = null;
     }, 1200);
+  }
+
+  ngOnDestroy(): void {
+    this.destruido = true;
+    clearTimeout(this.temporizadorCambio);
+    ++this.seleccionFoto;
+    this.cerrarCredenciales();
+    this.resetUsuario = null;
   }
 
   private normalizar(valor: string): string {

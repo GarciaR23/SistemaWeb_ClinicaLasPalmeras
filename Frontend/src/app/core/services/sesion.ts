@@ -1,3 +1,5 @@
+import { AutenticacionRepository } from '../../features/autenticacion/repositories/autenticacion.repository';
+import { ApiClient } from './cliente-api';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { LocalStore } from './almacenamiento-local';
 import { Account, SessionUser, ROLE_HOME } from './modelos-sesion';
@@ -5,10 +7,12 @@ export { type Account, type SessionUser, type UserRole, ROLE_LABELS } from './mo
 @Injectable({ providedIn: 'root' })
 export class Session {
     private store = inject(LocalStore);
+    private api = inject(ApiClient);
+    private auth = inject(AutenticacionRepository);
     readonly user = signal<SessionUser | null>(null);
     readonly accounts = signal<Account[]>(this.store.read<Account[]>('perfiles', []));
     readonly role = computed(() => this.user()?.role);
-    readonly demo = true;
+    readonly demo = false;
     constructor() {
         try {
             const raw = sessionStorage.getItem('palmeras.login-rrhh.sesion');
@@ -25,34 +29,21 @@ export class Session {
         this.user.set(user);
     }
     home() {
-        return this.user() ? ROLE_HOME[this.user()!.role] : '/iniciar-sesion';
+        return this.user()?.requiereCambioContrasena ? '/cambiar-contrasena' : this.user() ? ROLE_HOME[this.user()!.role] : '/iniciar-sesion';
     }
-    async restore() { }
+    async restore() { this.user.set(null); try {const account=await this.auth.restaurar(); if(account)this.establish(account); else sessionStorage.removeItem('palmeras.login-rrhh.sesion');} catch {this.logout();} }
     async loadAccounts() { }
     async updateAccount(data: Partial<Account>) {
         const user = this.user();
         if (!user) return;
-        const existing = this.accounts().find((a) => a.email === user.email);
-        const account: Account = {
-            id: existing?.id || this.accounts().length + 1,
-            name: data.name?.trim() || user.name,
-            email: user.email,
-            role: user.role,
-            active: true,
-            lastAccess: '—',
-            phone: data.phone,
-            location: data.location,
-            dni: data.dni,
-            experience: data.experience,
-        };
-        const items = [...this.accounts().filter((a) => a.email !== user.email), account];
-        this.store.write('perfiles', items);
-        this.accounts.set(items);
-        this.establish({ email: user.email, role: user.role, name: account.name });
+        await this.api.request('/cuenta','PUT',data);
+        const updated=await this.api.request<Account>('/cuenta');
+        this.establish(updated);
     }
     logout() {
         sessionStorage.removeItem('palmeras.login-rrhh.sesion');
         sessionStorage.removeItem('palmeras_token');
+        void this.auth.salir().catch(console.error);
         this.user.set(null);
     }
 }
