@@ -3,6 +3,7 @@ import { LayoutPrincipal } from './layouts/main-layout/main-layout';
 import { sessionGuard, roleGuard, guestGuard, homeGuard } from './core/guards/acceso-guard';
 import { UserRole } from './core/services/modelos-sesion';
 export const routes: Routes = [
+  { path: 'cambiar-contrasena', loadComponent: () => import('./features/autenticacion/pages/cambiar-contrasena/cambiar-contrasena').then(m=>m.CambiarContrasena) },
   {
     path: 'iniciar-sesion',
     canActivate: [guestGuard],
@@ -13,6 +14,7 @@ export const routes: Routes = [
     path: '',
     component: LayoutPrincipal,
     canActivate: [sessionGuard],
+    canActivateChild: [sessionGuard],
     children: [
       { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
       {
