@@ -10,7 +10,8 @@ export type Status =
 
 export interface CandidateDocument {
   name: string;
-  url: string;
+  url?: string;
+  path?: string;
   sizeBytes?: number;
 }
 
