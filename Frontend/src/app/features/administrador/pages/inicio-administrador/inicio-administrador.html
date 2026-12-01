@@ -223,39 +223,8 @@
         }
       </section>
 
-      <section
-        class="tarjeta panel"
-        aria-labelledby="titulo-estado"
-        [style.--i]="5"
-      >
-        <header class="panel__cabecera">
-          <div>
-            <h2 id="titulo-estado" class="panel__titulo">Estado del sistema</h2>
-            <p class="panel__subtitulo">{{ origenServicios }}</p>
-          </div>
-        </header>
-
-        <ul class="lista">
-          @for (servicio of resumen.servicios; track servicio.nombre) {
-            <li class="lista__servicio">
-              <span class="lista__nombre">
-                <span
-                  class="punto"
-                  [class.punto--fallo]="servicio.estado !== 'Operativo'"
-                  aria-hidden="true"
-                ></span>
-                {{ servicio.nombre }}
-              </span>
-
-              <strong
-                class="etiqueta"
-                [attr.data-tono]="servicio.estado === 'Operativo' ? 'verde' : 'rojo'"
-              >
-                {{ servicio.estado }}
-              </strong>
-            </li>
-          }
-        </ul>
+      <section class="tarjeta panel" aria-labelledby="titulo-estado" [style.--i]="5">
+        <app-estado-sistema />
       </section>
     </div>
 
