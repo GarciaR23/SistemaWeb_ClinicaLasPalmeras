@@ -1,10 +1,20 @@
 export interface RegistroAuditoria {
   id: number;
+
+  // Información principal del evento
   responsable: string;
   accion: string;
+  accionOriginal?: string;
   modulo: string;
-  /** Marca de tiempo en milisegundos; null en registros antiguos sin fecha exacta. */
+
+  // Información temporal
   marca: number | null;
-  /** Texto de respaldo cuando no existe una marca de tiempo. */
   fechaTexto: string;
+
+  // Información del usuario afectado
+  afectado?: string | null;
+  afectadoId?: number | null;
+
+  // Clasificación del evento
+  origen?: string | null;
 }

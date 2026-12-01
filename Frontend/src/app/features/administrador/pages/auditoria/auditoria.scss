@@ -382,13 +382,23 @@ button {
 }
 
 @keyframes offcanvas-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes offcanvas-slide {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
 }
 
 .auditoria-split {
@@ -948,6 +958,7 @@ button {
 
 // Modo de alto contraste de la plataforma
 :host-context(.high-contrast) {
+
   .evento-icono,
   .avatar-mini,
   .modulo-chip,
@@ -961,5 +972,455 @@ button {
     border-width: 2px;
     border-color: #fff;
     background: transparent;
+  }
+}
+
+.evento-detalle {
+  margin: 3px 0;
+  font-size: 13px;
+  color: var(--slate, #64748b);
+  overflow-wrap: anywhere;
+}
+
+
+// =====================================================
+// AUDITORÍA FUNCIONAL
+// REDISEÑO DE TARJETAS
+// =====================================================
+
+.eventos {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+// =====================================================
+// TARJETA PRINCIPAL
+// =====================================================
+
+.evento.evento-card--funcional {
+
+  display: grid;
+
+  grid-template-columns:
+    48px minmax(0, 1fr) auto;
+
+  align-items: center;
+
+  column-gap: 16px;
+  row-gap: 10px;
+
+  padding: 16px 18px;
+
+  min-height: 96px;
+
+  border: 1px solid #e2e8f0;
+
+  border-left:
+    4px solid var(--tono-fg, #174b78);
+
+  border-radius: 12px;
+
+  background: #ffffff;
+
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+
+  &:hover {
+
+    border-color: #cbd5e1;
+
+    border-left-color:
+      var(--tono-fg, #174b78);
+
+    box-shadow:
+      0 4px 14px rgba(15, 35, 55, 0.05);
+
+  }
+}
+
+// =====================================================
+// ICONO
+// =====================================================
+
+.evento-card--funcional .evento-icono {
+
+  display: grid;
+  place-items: center;
+
+  width: 48px;
+  height: 48px;
+
+  border-radius: 12px;
+
+  background:
+    var(--tono-bg, #eaf1f8);
+
+  color:
+    var(--tono-fg, #174b78);
+}
+
+// =====================================================
+// CONTENIDO
+// =====================================================
+
+.evento-card--funcional .evento-cuerpo {
+
+  display: flex;
+
+  flex-direction: column;
+
+  justify-content: center;
+
+  gap: 7px;
+
+  min-width: 0;
+}
+
+.evento-card--funcional .evento-accion {
+
+  margin: 0;
+
+  color: #142d45;
+
+  font-size: 15px;
+  font-weight: 700;
+
+  line-height: 1.45;
+
+  overflow-wrap: anywhere;
+}
+
+// =====================================================
+// USUARIO AFECTADO
+// =====================================================
+
+.evento-afectado {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: baseline;
+
+  gap: 5px;
+
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+.evento-afectado-label {
+
+  color: #64748b;
+
+  font-weight: 400;
+}
+
+.evento-afectado-nombre {
+
+  color: #334155;
+
+  font-weight: 600;
+}
+
+// =====================================================
+// RESPONSABLE
+// =====================================================
+
+.evento-card--funcional .evento-responsable {
+
+  display: flex;
+
+  align-items: center;
+
+  flex-wrap: wrap;
+
+  gap: 6px;
+
+  margin: 0;
+
+  color: #64748b;
+
+  font-size: 12px;
+}
+
+.evento-card--funcional .avatar-mini {
+
+  display: grid;
+
+  place-items: center;
+
+  flex: 0 0 auto;
+
+  width: 23px;
+  height: 23px;
+
+  border-radius: 50%;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  color:
+    var(--tono-fg, #174b78);
+
+  background:
+    var(--tono-bg, #eaf1f8);
+}
+
+.responsable-label {
+
+  color: #64748b;
+}
+
+.responsable-nombre {
+
+  color: #475569;
+
+  font-weight: 600;
+}
+
+// =====================================================
+// INFORMACIÓN SECUNDARIA
+// =====================================================
+
+.evento-meta {
+
+  display: flex;
+
+  flex-direction: column;
+
+  justify-content: center;
+
+  align-items: flex-end;
+
+  gap: 9px;
+
+  min-width: 120px;
+}
+
+.evento-card--funcional .modulo-chip {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 5px 11px;
+
+  border: 1px solid transparent;
+
+  border-radius: 20px;
+
+  background:
+    var(--tono-bg, #eaf1f8);
+
+  color:
+    var(--tono-fg, #174b78);
+
+  font-size: 11px;
+
+  font-weight: 600;
+
+  line-height: 1.3;
+
+  white-space: nowrap;
+}
+
+.evento-card--funcional .evento-hora {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: flex-end;
+
+  gap: 5px;
+
+  padding: 0;
+
+  border-radius: 0;
+
+  background: transparent;
+
+  color: #64748b;
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+  font-variant-numeric: tabular-nums;
+
+  svg {
+
+    flex-shrink: 0;
+
+    opacity: 0.8;
+  }
+}
+
+// =====================================================
+// ENCABEZADO DEL HISTORIAL
+// =====================================================
+
+.linea__header {
+
+  padding-bottom: 16px;
+
+  margin-bottom: 18px;
+
+  border-bottom:
+    1px solid #e2e8f0;
+}
+
+.linea__count {
+
+  padding: 6px 12px;
+
+  border-radius: 20px;
+
+  background: #edf4fb;
+
+  color: #174b78;
+
+  font-size: 12px;
+
+  font-weight: 600;
+}
+
+// =====================================================
+// ADAPTACIÓN RESPONSIVE
+// =====================================================
+
+@media (max-width: 760px) {
+
+  .evento.evento-card--funcional {
+
+    grid-template-columns:
+      40px minmax(0, 1fr);
+
+    padding: 14px;
+
+    column-gap: 12px;
+
+    row-gap: 12px;
+  }
+
+  .evento-card--funcional .evento-icono {
+
+    width: 40px;
+    height: 40px;
+
+    align-self: start;
+  }
+
+  .evento-card--funcional .evento-accion {
+
+    font-size: 14px;
+  }
+
+  .evento-meta {
+
+    grid-column: 2;
+
+    flex-direction: row;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 8px;
+
+    min-width: 0;
+
+    flex-wrap: wrap;
+  }
+
+  .evento-card--funcional .modulo-chip,
+  .evento-card--funcional .evento-hora {
+
+    grid-column: auto;
+  }
+}
+
+// =====================================================
+// MODO OSCURO
+// =====================================================
+
+:host-context(.theme-dark) {
+
+  .evento.evento-card--funcional {
+
+    background: #17283a;
+
+    border-color: #334155;
+
+    border-left-color:
+      var(--tono-fg, #60a5fa);
+  }
+
+  .evento-card--funcional .evento-accion {
+
+    color: #f1f5f9;
+  }
+
+  .evento-afectado-label,
+  .responsable-label,
+  .evento-card--funcional .evento-hora {
+
+    color: #94a3b8;
+  }
+
+  .evento-afectado-nombre,
+  .responsable-nombre {
+
+    color: #e2e8f0;
+  }
+}
+
+// =====================================================
+// ACCESIBILIDAD
+// =====================================================
+
+:host-context(.high-contrast) {
+
+  .evento.evento-card--funcional {
+
+    background: #000;
+
+    border-color: #fff;
+  }
+
+  .evento-card--funcional .evento-accion,
+  .evento-afectado-label,
+  .evento-afectado-nombre,
+  .responsable-label,
+  .responsable-nombre,
+  .evento-card--funcional .evento-hora {
+
+    color: #fff;
+  }
+
+  .evento-card--funcional .modulo-chip {
+
+    background: transparent;
+
+    border-color: #fff;
+
+    color: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .evento.evento-card--funcional {
+
+    transition: none;
   }
 }

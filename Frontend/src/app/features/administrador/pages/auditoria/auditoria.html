@@ -5,314 +5,328 @@
   </header>
 
   @if (error) {
-    <p class="feedback error" role="alert">{{ error }}</p>
+  <p class="feedback error" role="alert">{{ error }}</p>
   }
 
   @if (loading) {
-    <p class="tarjeta empty" role="status">Cargando registros…</p>
+  <p class="tarjeta empty" role="status">Cargando registros…</p>
   } @else {
-    @if (registros.length > 0) {
-      <div class="barra-busqueda" role="search" aria-label="Buscar registros de auditoría">
-        <label class="buscador" for="buscar-auditoria">
-          <app-icon name="search" [size]="18" />
-          <input
-            id="buscar-auditoria"
-            type="search"
-            [(ngModel)]="busqueda"
-            (ngModelChange)="buscar()"
-            placeholder="Buscar por acción, responsable o módulo…"
-            autocomplete="off"
-          />
-        </label>
+  @if (registros.length > 0) {
+  <div class="barra-busqueda" role="search" aria-label="Buscar registros de auditoría">
+    <label class="buscador" for="buscar-auditoria">
+      <app-icon name="search" [size]="18" />
+      <input id="buscar-auditoria" type="search" [(ngModel)]="busqueda" (ngModelChange)="buscar()"
+        placeholder="Buscar por acción, responsable o módulo…" autocomplete="off" />
+    </label>
 
-        <button
-          type="button"
-          class="btn-filtros"
-          [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
-          [attr.aria-expanded]="filtrosAbiertos"
-          (click)="filtrosAbiertos = true"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="4" y1="6" x2="20" y2="6" />
-            <line x1="7" y1="12" x2="17" y2="12" />
-            <line x1="10" y1="18" x2="14" y2="18" />
-          </svg>
-          <span>Filtros</span>
-          @if (filtrosActivosCount > 0) {
-            <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
-          }
+    <button type="button" class="btn-filtros" [class.btn-filtros--activo]="filtrosAbiertos || filtrosActivosCount > 0"
+      [attr.aria-expanded]="filtrosAbiertos" (click)="filtrosAbiertos = true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="6" x2="20" y2="6" />
+        <line x1="7" y1="12" x2="17" y2="12" />
+        <line x1="10" y1="18" x2="14" y2="18" />
+      </svg>
+      <span>Filtros</span>
+      @if (filtrosActivosCount > 0) {
+      <span class="btn-filtros__badge">{{ filtrosActivosCount }}</span>
+      }
+    </button>
+
+    @if (hayFiltros) {
+    <button type="button" class="btn btn-limpiar" (click)="limpiarFiltros()">
+      Limpiar filtros
+    </button>
+    }
+  </div>
+  }
+
+  <div class="auditoria-split">
+    <aside class="tarjeta calendar-card" aria-label="Calendario de actividad">
+      <div class="calendar-heading">
+        <button type="button" class="icon-button" aria-label="Mes anterior" (click)="changeMonth(-1)">
+          <app-icon name="back" [size]="18" />
         </button>
 
-        @if (hayFiltros) {
-          <button type="button" class="btn btn-limpiar" (click)="limpiarFiltros()">
-            Limpiar filtros
-          </button>
+        <h2>{{ monthLabel }}</h2>
+
+        <button type="button" class="icon-button" aria-label="Mes siguiente" (click)="changeMonth(1)">
+          <app-icon name="arrow" [size]="18" />
+        </button>
+      </div>
+
+      <div class="calendar-weekdays" aria-hidden="true">
+        @for (day of weekdays; track $index) {
+        <span>{{ day }}</span>
         }
       </div>
-    }
 
-    <div class="auditoria-split">
-      <aside class="tarjeta calendar-card" aria-label="Calendario de actividad">
-        <div class="calendar-heading">
-          <button type="button" class="icon-button" aria-label="Mes anterior" (click)="changeMonth(-1)">
-            <app-icon name="back" [size]="18" />
-          </button>
+      <div class="calendar-days">
+        @for (day of calendarDays; track day.key) {
+        <button type="button" class="calendar-day" [class.outside]="!day.currentMonth"
+          [class.selected]="fechaSeleccionada === day.key" [class.today]="isToday(day.key)"
+          [class.has-events]="eventDates.has(day.key)" [attr.aria-pressed]="fechaSeleccionada === day.key"
+          (click)="selectDay(day)">
+          {{ day.day }}
+        </button>
+        }
+      </div>
 
-          <h2>{{ monthLabel }}</h2>
-
-          <button type="button" class="icon-button" aria-label="Mes siguiente" (click)="changeMonth(1)">
-            <app-icon name="arrow" [size]="18" />
-          </button>
+      <div class="calendar-footer">
+        <div class="calendar-legend">
+          <span class="legend-dot" aria-hidden="true"></span>
+          <span>Día con actividad registrada</span>
         </div>
 
-        <div class="calendar-weekdays" aria-hidden="true">
-          @for (day of weekdays; track $index) {
-            <span>{{ day }}</span>
-          }
-        </div>
+        <button type="button" class="calendar-all-btn" [class.is-active]="fechaSeleccionada === null"
+          (click)="verTodosLosDias()">
+          Ver todos los días
+        </button>
+      </div>
+    </aside>
 
-        <div class="calendar-days">
-          @for (day of calendarDays; track day.key) {
-            <button
-              type="button"
-              class="calendar-day"
-              [class.outside]="!day.currentMonth"
-              [class.selected]="fechaSeleccionada === day.key"
-              [class.today]="isToday(day.key)"
-              [class.has-events]="eventDates.has(day.key)"
-              [attr.aria-pressed]="fechaSeleccionada === day.key"
-              (click)="selectDay(day)"
-            >
-              {{ day.day }}
-            </button>
-          }
-        </div>
-
-        <div class="calendar-footer">
-          <div class="calendar-legend">
-            <span class="legend-dot" aria-hidden="true"></span>
-            <span>Día con actividad registrada</span>
-          </div>
-
-          <button
-            type="button"
-            class="calendar-all-btn"
-            [class.is-active]="fechaSeleccionada === null"
-            (click)="verTodosLosDias()"
-          >
-            Ver todos los días
-          </button>
-        </div>
-      </aside>
-
-      <section class="tarjeta linea" aria-label="Registro de actividad del sistema">
-        <header class="linea__header">
-          <div class="linea__title-group">
-            <span class="linea__icon" aria-hidden="true">
-              <app-icon name="calendar" [size]="18" />
-            </span>
-            <div>
-              <h2>{{ tituloDia }}</h2>
-              <p>Eventos registrados por módulo y responsable</p>
-            </div>
-          </div>
-          <span class="linea__count">{{ totalEventosVisibles }} evento(s)</span>
-        </header>
-
-        @for (grupo of pagedGrupos; track grupo.dia) {
-          @if (!fechaSeleccionada) {
-            <h2 class="dia">{{ grupo.dia }}</h2>
-          }
-
-          <ol class="eventos">
-            @for (evento of grupo.eventos; track evento.registro.id) {
-              <li
-                class="evento evento-card"
-                [attr.data-tono]="evento.tono"
-                [style.--i]="$index"
-              >
-                <span class="evento-icono" aria-hidden="true">
-                  <app-icon [name]="evento.icono" [size]="18" />
-                </span>
-
-                <div class="evento-cuerpo">
-                  <p class="evento-accion">{{ evento.registro.accion }}</p>
-
-                  <p class="evento-responsable">
-                    <span class="avatar-mini" aria-hidden="true">
-                      {{ evento.iniciales }}
-                    </span>
-                    <span class="sr-only">Responsable: </span>
-                    <span>{{ evento.registro.responsable }}</span>
-                  </p>
-                </div>
-
-                <span class="modulo-chip">{{ evento.registro.modulo }}</span>
-
-                <span class="evento-hora">
-                  <span class="sr-only">Hora: </span>
-                  {{ evento.hora }}
-                </span>
-              </li>
-            }
-          </ol>
-        } @empty {
-          <div class="empty">
-            <app-icon name="file" [size]="30" />
+    <section class="tarjeta linea" aria-label="Registro de actividad del sistema">
+      <header class="linea__header">
+        <div class="linea__title-group">
+          <span class="linea__icon" aria-hidden="true">
+            <app-icon name="calendar" [size]="18" />
+          </span>
+          <div>
+            <h2>{{ tituloDia }}</h2>
             <p>
-              {{
-                fechaSeleccionada
-                  ? 'No hay actividad registrada en esta fecha.'
-                  : 'No hay actividad que coincida con los filtros aplicados.'
-              }}
+              Historial de actividades y operaciones de usuarios
             </p>
-            <div class="empty-actions">
-              @if (ultimaFechaConEventos; as ultima) {
-                <button type="button" class="btn-empty-action" (click)="irAFecha(ultima)">
-                  Ir al último día con actividad
-                </button>
-              }
-              @if (fechaSeleccionada) {
-                <button type="button" class="btn-empty-action" (click)="verTodosLosDias()">
-                  Ver todo el historial
-                </button>
-              }
-            </div>
           </div>
-        }
+        </div>
+        <span class="linea__count">
+          {{ totalEventosVisibles }}
+          {{ totalEventosVisibles === 1
+          ? 'actividad'
+          : 'actividades' }}
+        </span>
+      </header>
 
-        @if (totalPages > 1) {
-          <nav class="carousel-pager" aria-label="Paginación de historial">
-            <button
-              type="button"
-              class="carousel-btn"
-              [disabled]="currentPage <= 1"
-              (click)="prevPage()"
-            >
-              ‹ Anterior
-            </button>
+      @for (grupo of pagedGrupos; track grupo.dia) {
+      @if (!fechaSeleccionada) {
+      <h2 class="dia">{{ grupo.dia }}</h2>
+      }
 
-            <div class="carousel-dots" role="group" aria-label="Páginas de historial">
-              @for (p of pageNumbers; track p) {
-                <button
-                  type="button"
-                  class="carousel-dot"
-                  [class.is-active]="p === currentPage"
-                  [attr.aria-current]="p === currentPage ? 'page' : null"
-                  (click)="goToPage(p)"
-                >
-                  {{ p }}
-                </button>
-              }
+      <ol class="eventos">
+
+        @for (
+        evento of grupo.eventos;
+        track evento.registro.id
+        ) {
+
+        <li class="evento evento-card evento-card--funcional" [attr.data-tono]="evento.tono" [style.--i]="$index">
+
+          <!-- ICONO DE LA ACTIVIDAD -->
+
+          <span class="evento-icono" aria-hidden="true">
+            <app-icon [name]="evento.icono" [size]="21" />
+          </span>
+
+          <!-- INFORMACIÓN PRINCIPAL -->
+
+          <div class="evento-cuerpo">
+
+            <p class="evento-accion">
+              {{ evento.registro.accion }}
+            </p>
+
+            <!-- USUARIO AFECTADO -->
+
+            @if (
+            evento.registro.afectado;
+            as afectado
+            ) {
+
+            <div class="evento-afectado">
+
+              <span class="evento-afectado-label">
+                Usuario afectado:
+              </span>
+
+              <strong class="evento-afectado-nombre">
+                {{ afectado }}
+              </strong>
+
             </div>
 
-            <button
-              type="button"
-              class="carousel-btn"
-              [disabled]="currentPage >= totalPages"
-              (click)="nextPage()"
-            >
-              Siguiente ›
-            </button>
-          </nav>
+            }
+
+            <!-- RESPONSABLE -->
+
+            <div class="evento-responsable">
+
+              <span class="avatar-mini" aria-hidden="true">
+                {{ evento.iniciales }}
+              </span>
+
+              <span class="responsable-label">
+                Responsable:
+              </span>
+
+              <strong class="responsable-nombre">
+                {{ evento.registro.responsable }}
+              </strong>
+
+            </div>
+
+          </div>
+
+          <!-- MÓDULO Y HORA -->
+
+          <div class="evento-meta">
+
+            <span class="modulo-chip">
+              {{ evento.registro.modulo }}
+            </span>
+
+            <span class="evento-hora">
+
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+
+              <span class="sr-only">Hora: </span>
+
+              {{ evento.hora }}
+
+            </span>
+
+          </div>
+
+        </li>
+
         }
-      </section>
-    </div>
+
+      </ol>
+      } @empty {
+      <div class="empty">
+        <app-icon name="file" [size]="30" />
+        <p>
+          {{
+          fechaSeleccionada
+          ? 'No hay actividad registrada en esta fecha.'
+          : 'No hay actividad que coincida con los filtros aplicados.'
+          }}
+        </p>
+        <div class="empty-actions">
+          @if (ultimaFechaConEventos; as ultima) {
+          <button type="button" class="btn-empty-action" (click)="irAFecha(ultima)">
+            Ir al último día con actividad
+          </button>
+          }
+          @if (fechaSeleccionada) {
+          <button type="button" class="btn-empty-action" (click)="verTodosLosDias()">
+            Ver todo el historial
+          </button>
+          }
+        </div>
+      </div>
+      }
+
+      @if (totalPages > 1) {
+      <nav class="carousel-pager" aria-label="Paginación de historial">
+        <button type="button" class="carousel-btn" [disabled]="currentPage <= 1" (click)="prevPage()">
+          ‹ Anterior
+        </button>
+
+        <div class="carousel-dots" role="group" aria-label="Páginas de historial">
+          @for (p of pageNumbers; track p) {
+          <button type="button" class="carousel-dot" [class.is-active]="p === currentPage"
+            [attr.aria-current]="p === currentPage ? 'page' : null" (click)="goToPage(p)">
+            {{ p }}
+          </button>
+          }
+        </div>
+
+        <button type="button" class="carousel-btn" [disabled]="currentPage >= totalPages" (click)="nextPage()">
+          Siguiente ›
+        </button>
+      </nav>
+      }
+    </section>
+  </div>
   }
 </div>
 
 @if (filtrosAbiertos) {
-  <div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
-    <aside
-      class="offcanvas-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Filtros de auditoría"
-      (click)="$event.stopPropagation()"
-    >
-      <header class="offcanvas-header">
-        <div>
-          <span class="offcanvas-eyebrow">Refinar búsqueda</span>
-          <h2>Filtros de auditoría</h2>
-        </div>
+<div class="offcanvas-backdrop" (click)="filtrosAbiertos = false">
+  <aside class="offcanvas-panel" role="dialog" aria-modal="true" aria-label="Filtros de auditoría"
+    (click)="$event.stopPropagation()">
+    <header class="offcanvas-header">
+      <div>
+        <span class="offcanvas-eyebrow">Refinar búsqueda</span>
+        <h2>Filtros de auditoría</h2>
+      </div>
 
-        <button
-          type="button"
-          class="offcanvas-close"
-          aria-label="Cerrar filtros"
-          (click)="filtrosAbiertos = false"
-        >
-          <app-icon name="close" [size]="18" />
-        </button>
-      </header>
+      <button type="button" class="offcanvas-close" aria-label="Cerrar filtros" (click)="filtrosAbiertos = false">
+        <app-icon name="close" [size]="18" />
+      </button>
+    </header>
 
-      <div class="offcanvas-body">
-        <div class="offcanvas-group">
-          <label class="offcanvas-label" for="offcanvas-aud-modulo">Módulo</label>
-          <div class="select-wrap">
-            <select
-              id="offcanvas-aud-modulo"
-              class="offcanvas-select"
-              [(ngModel)]="moduloActivo"
-              (ngModelChange)="buscar()"
-            >
-              <option value="todos">Todos los módulos</option>
-              @for (modulo of modulos; track modulo.clave) {
-                <option [value]="modulo.clave">{{ modulo.nombre }} ({{ modulo.total }})</option>
-              }
-            </select>
-            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </div>
-        </div>
-
-        <div class="offcanvas-group">
-          <label class="offcanvas-label" for="offcanvas-aud-resp">Responsable</label>
-          <div class="select-wrap">
-            <select
-              id="offcanvas-aud-resp"
-              class="offcanvas-select"
-              [(ngModel)]="responsableActivo"
-              (ngModelChange)="buscar()"
-            >
-              <option value="todos">Todos los responsables</option>
-              @for (resp of responsables; track resp) {
-                <option [value]="resp">{{ resp }}</option>
-              }
-            </select>
-            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </div>
-        </div>
-
-        <div class="offcanvas-group">
-          <label class="offcanvas-label" for="offcanvas-aud-periodo">Periodo</label>
-          <div class="select-wrap">
-            <select
-              id="offcanvas-aud-periodo"
-              class="offcanvas-select"
-              [(ngModel)]="periodoActivo"
-              (ngModelChange)="buscar()"
-            >
-              <option value="todos">Todo el historial</option>
-              <option value="hoy">Solo actividad de hoy</option>
-              <option value="anteriores">Días anteriores</option>
-            </select>
-            <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </div>
+    <div class="offcanvas-body">
+      <div class="offcanvas-group">
+        <label class="offcanvas-label" for="offcanvas-aud-modulo">Módulo</label>
+        <div class="select-wrap">
+          <select id="offcanvas-aud-modulo" class="offcanvas-select" [(ngModel)]="moduloActivo"
+            (ngModelChange)="buscar()">
+            <option value="todos">Todos los módulos</option>
+            @for (modulo of modulos; track modulo.clave) {
+            <option [value]="modulo.clave">{{ modulo.nombre }} ({{ modulo.total }})</option>
+            }
+          </select>
+          <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </div>
       </div>
 
-      <footer class="offcanvas-footer">
-        <button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button>
-        <button type="button" class="btn btn-primary" (click)="filtrosAbiertos = false">
-          Ver {{ totalEventosVisibles }} {{ totalEventosVisibles === 1 ? 'evento' : 'eventos' }}
-        </button>
-      </footer>
-    </aside>
-  </div>
+      <div class="offcanvas-group">
+        <label class="offcanvas-label" for="offcanvas-aud-resp">Responsable</label>
+        <div class="select-wrap">
+          <select id="offcanvas-aud-resp" class="offcanvas-select" [(ngModel)]="responsableActivo"
+            (ngModelChange)="buscar()">
+            <option value="todos">Todos los responsables</option>
+            @for (resp of responsables; track resp) {
+            <option [value]="resp">{{ resp }}</option>
+            }
+          </select>
+          <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="offcanvas-group">
+        <label class="offcanvas-label" for="offcanvas-aud-periodo">Periodo</label>
+        <div class="select-wrap">
+          <select id="offcanvas-aud-periodo" class="offcanvas-select" [(ngModel)]="periodoActivo"
+            (ngModelChange)="buscar()">
+            <option value="todos">Todo el historial</option>
+            <option value="hoy">Solo actividad de hoy</option>
+            <option value="anteriores">Días anteriores</option>
+          </select>
+          <svg class="select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <footer class="offcanvas-footer">
+      <button type="button" class="btn" (click)="limpiarFiltros()">Limpiar todo</button>
+      <button type="button" class="btn btn-primary" (click)="filtrosAbiertos = false">
+        Ver {{ totalEventosVisibles }} {{ totalEventosVisibles === 1 ? 'evento' : 'eventos' }}
+      </button>
+    </footer>
+  </aside>
+</div>
 }
