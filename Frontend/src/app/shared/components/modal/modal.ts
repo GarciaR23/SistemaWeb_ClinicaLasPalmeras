@@ -13,7 +13,7 @@ import { Icon } from '../icono/icono';
     selector: 'app-modal',
     styleUrl: './modal.scss',
     imports: [Icon],
-    template: `<div class="modal-overlay" (click)="close.emit()">
+    template: `<div class="modal-overlay" (click)="solicitarCierre()">
     <section
       #panel
       class="modal"
@@ -27,7 +27,7 @@ import { Icon } from '../icono/icono';
       <div class="modal-head">
         <h2>{{ title() }}</h2>
         @if (closable()) {
-          <button type="button" class="icon-btn" aria-label="Cerrar diálogo" (click)="close.emit()">
+          <button type="button" class="icon-btn" aria-label="Cerrar diálogo" (click)="solicitarCierre()">
             <app-icon name="close" />
           </button>
         }
@@ -36,49 +36,66 @@ import { Icon } from '../icono/icono';
     </section>
   </div>`,
 })
+
 export class Modal implements AfterViewInit, OnDestroy {
     title = input('');
     wide = input(false);
     closable = input(true);
     close = output();
     panel = viewChild.required<ElementRef<HTMLElement>>('panel');
-    private previous = document.activeElement as HTMLElement | null;
-    private overflow = document.body.style.overflow;
-    ngAfterViewInit() {
+    private static abiertos: Modal[] = [];
+    private static overflowOriginal = '';
+    private static focoOriginal: HTMLElement | null = null;
+    private registrado = false;
+
+    ngAfterViewInit(): void {
+        if (!Modal.abiertos.length) {
+            Modal.overflowOriginal = document.body.style.overflow;
+            Modal.focoOriginal = document.activeElement instanceof HTMLElement
+                ? document.activeElement : null;
+        }
+        Modal.abiertos.push(this);
+        this.registrado = true;
         document.body.style.overflow = 'hidden';
-        this.panel().nativeElement.focus();
+        this.panel().nativeElement.focus({preventScroll: true});
     }
-    ngOnDestroy() {
-        document.body.style.overflow = this.overflow;
-        this.previous?.focus();
+
+    solicitarCierre(): void {
+        if (this.closable() && Modal.abiertos.at(-1) === this) this.close.emit();
     }
-    @HostListener('document:keydown', ['$event']) key(event: KeyboardEvent) {
-        if (event.key === 'Escape') this.close.emit();
-        if (event.key === 'Tab') {
-            const nodes = Array.from(
-                this.panel().nativeElement.querySelectorAll<HTMLElement>(
-                    'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]',
-                ),
-            );
-            const first = nodes[0],
-                last = nodes.at(-1);
-            if (!first) {
-                event.preventDefault();
-                return;
-            }
-            if (
-                event.shiftKey &&
-                (document.activeElement === first || document.activeElement === this.panel().nativeElement)
-            ) {
-                event.preventDefault();
-                last?.focus();
-            } else if (
-                !event.shiftKey &&
-                (document.activeElement === last || document.activeElement === this.panel().nativeElement)
-            ) {
-                event.preventDefault();
-                first.focus();
-            }
+
+    ngOnDestroy(): void {
+        if (!this.registrado) return;
+        this.registrado = false;
+        const eraSuperior = Modal.abiertos.at(-1) === this;
+        Modal.abiertos = Modal.abiertos.filter(m => m !== this);
+        if (Modal.abiertos.length) {
+            if (eraSuperior) Modal.abiertos.at(-1)?.panel().nativeElement.focus({preventScroll: true});
+            return;
+        }
+        document.body.style.overflow = Modal.overflowOriginal;
+        const foco = Modal.focoOriginal;
+        Modal.focoOriginal = null;
+        if (foco?.isConnected) foco.focus({preventScroll: true});
+    }
+
+    @HostListener('document:keydown', ['$event']) key(event: KeyboardEvent): void {
+        if (Modal.abiertos.at(-1) !== this) return;
+        if (event.key === 'Escape') { this.solicitarCierre(); return; }
+        if (event.key !== 'Tab') return;
+        const panel = this.panel().nativeElement;
+        const nodes = Array.from(panel.querySelectorAll<HTMLElement>(
+            'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]',
+        )).filter(n => n.getClientRects().length > 0);
+        const first = nodes[0], last = nodes.at(-1);
+        if (!first || !last) { event.preventDefault(); panel.focus(); return; }
+        const active = document.activeElement;
+        if (!nodes.includes(active as HTMLElement)) {
+            event.preventDefault(); (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && active === first) {
+            event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && active === last) {
+            event.preventDefault(); first.focus();
         }
     }
 }
