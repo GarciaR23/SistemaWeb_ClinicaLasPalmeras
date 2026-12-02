@@ -68,7 +68,12 @@ export class InicioRecursosHumanos implements OnInit, OnDestroy {
   }
 
   get etapaActiva() {
-    return this.resumen.etapas[this.etapaSeleccionada] ?? this.resumen.etapas[0];
+    return this.resumen.etapas[this.etapaSeleccionada]
+      ?? this.resumen.etapas[0]
+      ?? {
+      nombre: 'Sin datos',
+      cantidad: 0
+    };
   }
 
   get candidatosRecientes() {

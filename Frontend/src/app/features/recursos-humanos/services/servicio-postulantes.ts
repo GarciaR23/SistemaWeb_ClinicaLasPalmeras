@@ -20,6 +20,7 @@ import {
   resolveProfilePhotoByEmail,
   syncProfilePhotoByEmail,
 } from '../../../core/utils/foto-perfil';
+import { ClienteSupabase } from '../../../core/supabase/cliente-supabase';
 
 @Injectable({
   providedIn: 'root',
@@ -28,6 +29,7 @@ export class ApplicantsService {
   private readonly store = inject(LocalStore);
   private readonly api = inject(ApiClient);
   private readonly notifications = inject(Notifications);
+  private readonly sb = inject(ClienteSupabase);
 
   readonly candidates = signal<Candidate[]>(
     environment.demoMode
@@ -38,16 +40,45 @@ export class ApplicantsService {
   async load(): Promise<void> {
     if (environment.demoMode) {
       this.candidates.set(
-        this.store.read<Candidate[]>('candidates', DEMO_CANDIDATES),
+        this.store.read<Candidate[]>('candidates', DEMO_CANDIDATES)
       );
       return;
     }
 
     const state = await this.api.request<{
-      candidates: Candidate[];
+      candidates: Candidate[]
     }>('/state');
 
-    this.candidates.set(state.candidates);
+    const candidatos = await Promise.all(
+      state.candidates.map(async candidato => ({
+        ...candidato,
+
+        requestedDocuments: await Promise.all(
+          (candidato.requestedDocuments ?? []).map(async doc => {
+
+            const archivosOriginales = doc.files?.length
+              ? doc.files
+              : doc.file
+                ? [doc.file]
+                : [];
+
+            const archivos = await Promise.all(
+              archivosOriginales.map(archivo =>
+                this.obtenerUrlDocumentoPrivado(archivo)
+              )
+            );
+
+            return {
+              ...doc,
+              files: archivos,
+              file: archivos[0]
+            };
+          })
+        )
+      }))
+    );
+
+    this.candidates.set(candidatos);
   }
 
   private save(items: Candidate[]): void {
@@ -138,9 +169,9 @@ export class ApplicantsService {
           status,
           ...(status === 'Rechazado'
             ? {
-                rejectionReason: reason,
-                statusBeforeRejection: previousStatus,
-              }
+              rejectionReason: reason,
+              statusBeforeRejection: previousStatus,
+            }
             : {}),
         },
       );
@@ -200,7 +231,7 @@ export class ApplicantsService {
   }
 
   async requestDocuments(id: number, requirements: string[]): Promise<void> {
-    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'request', requirements}); await this.load(); return; }
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', { operation: 'request', requirements }); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -240,7 +271,26 @@ export class ApplicantsService {
     docId: string,
     file: CandidateDocument,
   ): Promise<void> {
-    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'attach', docId, file}); await this.load(); return; }
+
+    if (!environment.demoMode) {
+
+      const documentoPrivado =
+        await this.subirDocumentoPrivado(file);
+
+      await this.api.request(
+        `/postulaciones/${id}/documentos`,
+        'POST',
+        {
+          operation: 'attach',
+          docId,
+          file: documentoPrivado,
+        },
+      );
+
+      await this.load();
+      return;
+    }
+
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -270,7 +320,7 @@ export class ApplicantsService {
   }
 
   async submitRequestedDocuments(id: number): Promise<void> {
-    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'submit'}); await this.load(); return; }
+    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', { operation: 'submit' }); await this.load(); return; }
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -300,7 +350,80 @@ export class ApplicantsService {
     docId: string,
     fileIndex: number,
   ): Promise<void> {
-    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'remove', docId, fileIndex}); await this.load(); return; }
+
+    if (!environment.demoMode) {
+
+      const candidate = this.candidates().find(
+        item => item.id === id
+      );
+
+      if (!candidate) {
+        throw new Error('No se encontró el postulante.');
+      }
+
+      const documento = candidate.requestedDocuments?.find(
+        doc => doc.id === docId
+      );
+
+      if (!documento) {
+        throw new Error('Documento no encontrado.');
+      }
+
+      if (documento.status === 'Aceptado') {
+        throw new Error(
+          'No se puede eliminar un documento aceptado.'
+        );
+      }
+
+      const archivos = documento.files?.length
+        ? documento.files
+        : documento.file
+          ? [documento.file]
+          : [];
+
+      const archivo = archivos[fileIndex];
+
+      if (!archivo?.path) {
+        throw new Error('No se encontró la ruta del archivo.');
+      }
+
+      const ruta = archivo.path;
+
+      // Retirar el documento y autorizar su eliminación.
+      await this.api.request(
+        `/postulaciones/${id}/documentos`,
+        'POST',
+        {
+          operation: 'remove',
+          docId,
+          fileIndex,
+        },
+      );
+
+      // Eliminar físicamente el PDF de Storage.
+      const { data, error } = await this.sb.db.storage
+        .from('documentos-privados')
+        .remove([ruta]);
+
+      await this.load();
+
+      if (error || !data?.length) {
+        console.error(
+          'Eliminación física pendiente:',
+          ruta,
+          error
+        );
+
+        throw new Error(
+          'El documento fue retirado, pero falta eliminar el archivo de Storage.'
+        );
+      }
+
+      console.log('PDF eliminado correctamente:', ruta);
+
+      return;
+    }
+
     const candidate = this.candidates().find((item) => item.id === id);
     if (!candidate) throw new Error('No se encontró el postulante.');
 
@@ -332,29 +455,62 @@ export class ApplicantsService {
     decision: 'Aceptado' | 'Rechazado',
     rejectionReason?: string,
   ): Promise<void> {
-    if (!environment.demoMode) { await this.api.request(`/postulaciones/${id}/documentos`, 'POST', {operation:'review', docId, decision, rejectionReason}); await this.load(); return; }
-    const candidate = this.candidates().find((item) => item.id === id);
-    if (!candidate) throw new Error('No se encontró el postulante.');
+
+    if (!environment.demoMode) {
+      await this.api.request(
+        `/postulaciones/${id}/documentos`,
+        'POST',
+        {
+          operation: 'review',
+          docId,
+          decision,
+          rejectionReason,
+        },
+      );
+
+      await this.load();
+      return;
+    }
+
+    const candidate = this.candidates().find(
+      (item) => item.id === id,
+    );
+
+    if (!candidate) {
+      throw new Error('No se encontró el postulante.');
+    }
 
     const reason = rejectionReason?.trim();
+
     if (decision === 'Rechazado' && !reason) {
-      throw new Error('Ingresa el motivo del rechazo del documento.');
+      throw new Error(
+        'Ingresa el motivo del rechazo del documento.'
+      );
     }
 
     let docName = '';
-    const docs = (candidate.requestedDocuments ?? []).map((doc) => {
-      if (doc.id !== docId) return doc;
-      docName = doc.requirement;
-      return {
-        ...doc,
-        status: decision,
-        ...(decision === 'Rechazado' ? { rejectionReason: reason } : { rejectionReason: undefined }),
-      };
-    });
+
+    const docs = (candidate.requestedDocuments ?? []).map(
+      (doc) => {
+        if (doc.id !== docId) return doc;
+
+        docName = doc.requirement;
+
+        return {
+          ...doc,
+          status: decision,
+          ...(decision === 'Rechazado'
+            ? { rejectionReason: reason }
+            : { rejectionReason: undefined }),
+        };
+      },
+    );
 
     this.save(
       this.candidates().map((item) =>
-        item.id === id ? { ...item, requestedDocuments: docs } : item,
+        item.id === id
+          ? { ...item, requestedDocuments: docs }
+          : item,
       ),
     );
 
@@ -363,8 +519,109 @@ export class ApplicantsService {
         candidate.email,
         'Documento observado',
         `Tu documento "${docName}" para ${candidate.role} fue rechazado: ${reason}`,
-        { role: 'applicant', route: '/postulante/informacion-personal' },
+        {
+          role: 'applicant',
+          route: '/postulante/informacion-personal',
+        },
       );
     }
+
+  }
+
+
+  private async subirDocumentoPrivado(
+    file: CandidateDocument,
+  ): Promise<CandidateDocument> {
+
+    if (!file.url?.startsWith(
+      'data:application/pdf;base64,'
+    )) {
+      throw new Error('Selecciona un archivo PDF válido.');
+    }
+
+    const { data, error: authError } =
+      await this.sb.db.auth.getUser();
+
+    if (authError || !data.user) {
+      throw new Error('No se encontró una sesión activa.');
+    }
+
+    const archivo = await (await fetch(file.url)).blob();
+
+    if (archivo.size === 0) {
+      throw new Error('El archivo está vacío.');
+    }
+
+    if (archivo.size > 10 * 1024 * 1024) {
+      throw new Error('El PDF no debe superar los 10 MB.');
+    }
+
+    const ruta =
+      `${data.user.id}/${crypto.randomUUID()}.pdf`;
+
+    const bucket = this.sb.db.storage.from(
+      'documentos-privados'
+    );
+
+    const { error } = await bucket.upload(
+      ruta,
+      archivo,
+      {
+        contentType: 'application/pdf',
+        upsert: false,
+      },
+    );
+
+    if (error) {
+      throw new Error(
+        `No se pudo subir el documento: ${error.message}`
+      );
+    }
+
+    console.log('PDF subido correctamente:', {
+      name: file.name,
+      path: ruta,
+      sizeBytes: archivo.size,
+    });
+
+    return {
+      name: file.name,
+      url: '',
+      path: ruta,
+      sizeBytes: archivo.size,
+    };
+  }
+
+  private async obtenerUrlDocumentoPrivado(
+    archivo: CandidateDocument,
+  ): Promise<CandidateDocument> {
+
+    if (!archivo.path) {
+      return archivo;
+    }
+
+    const { data, error } = await this.sb.db.storage
+      .from('documentos-privados')
+      .createSignedUrl(archivo.path, 600);
+
+    if (error || !data?.signedUrl) {
+      console.error(
+        'Error al generar URL del documento:',
+        archivo.name,
+        error
+      );
+
+      return {
+        ...archivo,
+        url: '',
+      };
+    }
+
+    return {
+      ...archivo,
+      url: data.signedUrl,
+    };
   }
 }
+
+
